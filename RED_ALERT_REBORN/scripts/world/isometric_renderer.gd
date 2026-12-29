@@ -25,6 +25,7 @@ var _meta: Dictionary = {}
 var _tex_terrain: Texture2D
 var _tex_ore: Texture2D
 var _tex_buildings: Texture2D
+var _tex_buildings_s6: Texture2D
 var _tex_explosion: Texture2D
 var _tex_vanguard: Texture2D
 var _tex_ironclad: Texture2D
@@ -106,6 +107,7 @@ func _load_sprite_atlases() -> void:
 	_tex_terrain = load(ATLAS_DIR + "terrain_atlas.png") as Texture2D
 	_tex_ore = load(ATLAS_DIR + "ore_atlas.png") as Texture2D
 	_tex_buildings = load(ATLAS_DIR + "buildings_atlas.png") as Texture2D
+	_tex_buildings_s6 = load(ATLAS_DIR + "buildings_stage6_atlas.png") as Texture2D
 	_tex_explosion = load(ATLAS_DIR + "explosion_atlas.png") as Texture2D
 	_tex_vanguard = load(ATLAS_DIR + "vanguard_tank_atlas.png") as Texture2D
 	_tex_ironclad = load(ATLAS_DIR + "ironclad_tank_atlas.png") as Texture2D
@@ -116,6 +118,7 @@ func _load_sprite_atlases() -> void:
 		_tex_terrain != null
 		and _tex_ore != null
 		and _tex_buildings != null
+		and _tex_buildings_s6 != null
 		and _tex_explosion != null
 		and _tex_vanguard != null
 		and _tex_ironclad != null
@@ -124,7 +127,7 @@ func _load_sprite_atlases() -> void:
 		and not _meta.is_empty()
 	)
 	if not _assets_ready:
-		push_warning("IsometricRenderer: one or more Stage 1/2 sprite atlases failed to load.")
+		push_warning("IsometricRenderer: one or more sprite atlases failed to load.")
 
 
 func _process(delta: float) -> void:
@@ -486,13 +489,22 @@ func _draw_building(b: Dictionary) -> void:
 		)
 
 	var b_map: Dictionary = _meta.get("buildings", {}).get("buildings", {})
-	var b_entry: Dictionary = b_map.get(style, b_map.get("hq_aegis", {}))
+	var s6_map: Dictionary = _meta.get("buildings_stage6", {}).get("buildings", {})
+	var use_s6: bool = not b_map.has(style) and s6_map.has(style)
+	var b_tex: Texture2D = _tex_buildings_s6 if use_s6 else _tex_buildings
+	var b_entry: Dictionary = s6_map.get(style, {}) if use_s6 else b_map.get(
+		style, b_map.get("hq_aegis", {})
+	)
 	var src_r: Rect2 = _rect_from_arr(b_entry.get("rect", [0, 0, 448, 416]))
 	var anchor_arr: Array = b_entry.get("anchor", [0.5, 0.74])
 	var ax: float = float(anchor_arr[0])
 	var ay: float = float(anchor_arr[1])
 
-	var scale: float = 0.88 if fp.x >= 3 else 0.86
+	var scale: float = 0.86
+	if fp.x >= 3:
+		scale = 0.88
+	elif use_s6:
+		scale = 0.70 if fp.x >= 2 else 0.48
 	var dw: float = src_r.size.x * scale
 	var dh: float = src_r.size.y * scale
 	var dst := Rect2(p.x - dw * ax, p.y - dh * ay, dw, dh)
@@ -500,12 +512,21 @@ func _draw_building(b: Dictionary) -> void:
 	var role_tint: String = str(b.get("role_tint", ""))
 	if not flash and not role_tint.is_empty():
 		tint = Color(role_tint)
-	draw_texture_rect_region(_tex_buildings, dst, src_r, tint)
+	draw_texture_rect_region(b_tex, dst, src_r, tint)
 
-	if bool(b["selected"]) and not str(b.get("weapon_id", "")).is_empty():
-		var rad_px: float = 7.4 * 64.0
+	var wid: String = str(b.get("weapon_id", ""))
+	if bool(b["selected"]) and not wid.is_empty():
+		var w_range: float = 7.4
+		var reg: Node = Services.data_registry(self)
+		if reg != null:
+			var wdef: Dictionary = reg.call("get_weapon", wid)
+			if not wdef.is_empty():
+				w_range = float(wdef.get("range", 7.4))
+		var rad_px: float = w_range * 64.0
+		var is_enemy_b: bool = str(b["faction"]) != Services.player_faction(self)
+		var ring_col := Color(0.98, 0.44, 0.24, 0.35) if is_enemy_b else Color(0.28, 0.85, 1.0, 0.35)
 		draw_set_transform(p, 0.0, Vector2(1.0, 0.5))
-		draw_arc(Vector2.ZERO, rad_px, 0.0, TAU, 40, Color(0.28, 0.85, 1.0, 0.35), 2.0)
+		draw_arc(Vector2.ZERO, rad_px, 0.0, TAU, 40, ring_col, 2.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	if (
@@ -725,7 +746,16 @@ func _draw_projectiles() -> void:
 		var dir: Vector2 = (iso_p - iso_start).normalized()
 		var col: Color = p["color"]
 		var ptype: String = str(p["projectile_type"])
-		if ptype == "rail_bolt":
+		if ptype == "arc_lance":
+			var glow_col := Color(col.r, col.g, col.b, 0.52)
+			draw_line(iso_start, iso_p, glow_col, 6.0)
+			draw_line(iso_start, iso_p, Color(0.88, 0.98, 1.0, 0.96), 2.4)
+			var mid: Vector2 = (iso_start + iso_p) * 0.5
+			var perp := Vector2(-dir.y, dir.x) * (sin(_time * 48.0) * 6.0)
+			draw_line(iso_start, mid + perp, col, 1.8)
+			draw_line(mid + perp, iso_p, col, 1.8)
+			draw_circle(iso_p, 4.5, Color.WHITE)
+		elif ptype == "rail_bolt":
 			draw_line(iso_p - dir * 20.0, iso_p + dir * 4.0, col, 3.2)
 			draw_circle(iso_p, 3.0, Color.WHITE)
 		elif ptype == "tracer":

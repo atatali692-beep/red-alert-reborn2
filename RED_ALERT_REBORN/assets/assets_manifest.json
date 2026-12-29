@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "project": "RED ALERT REBORN",
-  "stage": "Stage 5 \u2014 Dedicated Building Art, Base Defenses, Fog of War & Smart AI",
+  "stage": "Stage 6 \u2014 4-Tab Sidebar, Power Gauge, Radar Dome, Arc Spire & Iron Bunker Turret",
   "projection": "2:1 dimetric (128x64 HD tile, NW sun light vector)",
   "generated_at": "2026-12-29",
   "assets": [
@@ -174,6 +174,27 @@
       "created_date": "2026-12-29"
     },
     {
+      "id": "stage6_buildings_atlas",
+      "category": "building_atlas",
+      "filename": "assets/sprites/buildings_stage6_atlas.png",
+      "dimensions": [
+        1024,
+        512
+      ],
+      "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "0356819c3e2418bb0f18d9d7b2f4c431290992fba3d76517e5e34ec9585a4e8e",
+      "origin_status": "original_ai_assisted",
+      "source_model_ref": "assets/source/aegis_radar_dome.jpg",
+      "baked_texture_ref": "assets/sprites/buildings_stage6_atlas.png",
+      "created_date": "2026-12-29"
+    },
+    {
       "id": "atlases_frame_metadata",
       "category": "metadata",
       "filename": "assets/sprites/atlases_meta.json",
@@ -184,7 +205,7 @@
       "modification_allowed": true,
       "redistribution_allowed": true,
       "attribution": "Original art created exclusively for RED ALERT REBORN.",
-      "sha256": "0f70c06dfdd05d706a82bdb2065b6a0b39f34d52b8d6b18cce1a73c88758decb",
+      "sha256": "6e72d6b4f72bbc184b6bc269b234aa623083e874bdb3690a5b4ceefa86e0f814",
       "origin_status": "original",
       "baked_texture_ref": "assets/sprites/buildings_atlas.png",
       "created_date": "2026-12-29"

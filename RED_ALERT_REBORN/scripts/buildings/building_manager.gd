@@ -74,6 +74,8 @@ func spawn_building(
 		"sight_range": float(def.get("sight_range", 6.0)),
 		"build_radius": int(def.get("build_radius", 5)),
 		"is_refinery": bool(def.get("is_refinery", false)),
+		"is_radar": bool(def.get("is_radar", false)),
+		"category_tab": str(def.get("category_tab", "building")),
 		"produces": str(def.get("produces", "")),
 		"weapon_id": str(def.get("weapon_id", "")),
 		"cooldown": 0.0,
@@ -130,6 +132,20 @@ func has_building_type(type_id: String, faction_id: String) -> bool:
 		if b["alive"] and str(b["faction"]) == faction_id and str(b["type_id"]) == type_id:
 			return true
 	return false
+
+
+func has_radar_building(faction_id: String) -> bool:
+	for b in _buildings:
+		if b["alive"] and str(b["faction"]) == faction_id and bool(b.get("is_radar", false)):
+			return true
+	return false
+
+
+func has_active_radar(faction_id: String) -> bool:
+	if not has_radar_building(faction_id):
+		return false
+	var pwr: Dictionary = get_power_balance(faction_id)
+	return not bool(pwr["low_power"])
 
 
 func find_producer_building(category: String, faction_id: String) -> Dictionary:

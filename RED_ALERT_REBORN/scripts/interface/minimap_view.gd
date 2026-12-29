@@ -8,10 +8,21 @@ var units: UnitManager
 var buildings: BuildingManager
 var camera: CameraManager
 var fog: FogManager
+var radar_override: bool = false
+
+var _static_time: float = 0.0
 
 
 func set_fog(p_fog: FogManager) -> void:
 	fog = p_fog
+
+
+func is_radar_online(player_f: String) -> bool:
+	if radar_override:
+		return true
+	if buildings == null:
+		return true
+	return buildings.has_active_radar(player_f)
 
 
 func setup(
@@ -26,7 +37,8 @@ func setup(
 	camera = p_camera
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_static_time += delta
 	queue_redraw()
 
 
@@ -56,6 +68,10 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.12, 0.92))
 	if world == null:
+		return
+	var player_f: String = Services.player_faction(self)
+	if not is_radar_online(player_f):
+		_draw_radar_offline(player_f)
 		return
 	var cw: float = size.x / float(world.width)
 	var ch: float = size.y / float(world.height)
@@ -133,3 +149,45 @@ func _draw() -> void:
 		draw_polyline(pts, Color(0.95, 0.98, 1.0, 0.88), 1.4)
 
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.42, 0.48, 0.56), false, 1.5)
+
+
+func _draw_radar_offline(player_f: String) -> void:
+	var cw: float = size.x / float(world.width)
+	var ch: float = size.y / float(world.height)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.06, 0.08, 0.96))
+	var step_y: float = 6.0
+	var lines: int = int(floor(size.y / step_y))
+	for i in range(lines):
+		var sy: float = float(i) * step_y
+		var n: float = absf(sin(_static_time * 9.0 + float(i) * 1.73))
+		var alpha: float = 0.06 + n * 0.14
+		draw_line(
+			Vector2(0.0, sy),
+			Vector2(size.x, sy),
+			Color(0.28, 0.46, 0.52, alpha),
+			2.0
+		)
+	var band_y: float = fposmod(_static_time * 52.0, maxf(1.0, size.y))
+	draw_rect(Rect2(0.0, band_y, size.x, 8.0), Color(0.32, 0.62, 0.72, 0.14))
+	if buildings != null:
+		for b in buildings.get_all_buildings():
+			if b["alive"] and str(b["faction"]) == player_f:
+				var bp: Vector2 = b["pos"]
+				draw_rect(
+					Rect2(bp.x * cw - 2.0, bp.y * ch - 2.0, 4.0, 4.0),
+					Color(0.24, 0.52, 0.85, 0.42)
+				)
+	var has_dome: bool = buildings != null and buildings.has_radar_building(player_f)
+	var label: String = "LOW PWR" if has_dome else "NO RADAR"
+	var l_col := Color(1.0, 0.72, 0.22, 0.92) if has_dome else Color(0.56, 0.78, 0.88, 0.88)
+	if ThemeDB.fallback_font != null:
+		draw_string(
+			ThemeDB.fallback_font,
+			Vector2(size.x * 0.5 - 38.0, size.y * 0.5 + 5.0),
+			label,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			14,
+			l_col
+		)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.32, 0.44, 0.54), false, 1.5)

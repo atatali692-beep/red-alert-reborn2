@@ -45,7 +45,8 @@
   ],
   "enemy_buildings": [
     { "type": "iron_outpost_hq", "cell": [23, 6] },
-    { "type": "iron_depot", "cell": [20, 10] }
+    { "type": "iron_depot", "cell": [20, 10] },
+    { "type": "iron_bunker_turret", "cell": [19, 10] }
   ],
   "enemy_units": [
     { "type": "iron_brawler", "cell": [19, 12] },

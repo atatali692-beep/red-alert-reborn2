@@ -41,12 +41,15 @@ var _grp_set_btn: Button
 var _repair_btn: Button
 var _sell_btn: Button
 var _grp_btns: Array[Button] = []
+var _sidebar_wrapper: HBoxContainer
+var _power_bar: Control
 var _sidebar_panel: PanelContainer
 var _sidebar_open: bool = true
 var _active_tab: String = "building"
 var _tab_btns: Dictionary = {}
 var _prod_list: VBoxContainer
 var _prod_status_lbl: Label
+var _prod_progress_bar: ProgressBar
 var _prod_cancel_btn: Button
 var _prod_item_btns: Array[Dictionary] = []
 var _last_built_tab: String = ""
@@ -126,7 +129,7 @@ func _build_ui(world: WorldManager, camera: CameraManager) -> void:
 	_build_toggle_btn = _make_btn("Build")
 	_build_toggle_btn.pressed.connect(func() -> void:
 		_sidebar_open = not _sidebar_open
-		_sidebar_panel.visible = _sidebar_open
+		_sidebar_wrapper.visible = _sidebar_open
 	)
 	top_hbox.add_child(_build_toggle_btn)
 
@@ -214,25 +217,38 @@ func _build_ui(world: WorldManager, camera: CameraManager) -> void:
 	_sell_btn.pressed.connect(func() -> void: selection.command_sell_building())
 	grp_row.add_child(_sell_btn)
 
-	# Collapsible RA2-style Production Sidebar on right edge
+	# Collapsible RA2-style 4-tab Production Sidebar + vertical Power Meter
+	_sidebar_wrapper = HBoxContainer.new()
+	_sidebar_wrapper.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_sidebar_wrapper.offset_left = -256
+	_sidebar_wrapper.offset_top = 66
+	_sidebar_wrapper.offset_right = -12
+	_sidebar_wrapper.offset_bottom = 472
+	_sidebar_wrapper.add_theme_constant_override("separation", 6)
+	root.add_child(_sidebar_wrapper)
+
+	_power_bar = Control.new()
+	_power_bar.custom_minimum_size = Vector2(18, 0)
+	_power_bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_power_bar.draw.connect(_draw_power_meter)
+	_sidebar_wrapper.add_child(_power_bar)
+
 	_sidebar_panel = PanelContainer.new()
-	_sidebar_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_sidebar_panel.offset_left = -214
-	_sidebar_panel.offset_top = 66
-	_sidebar_panel.offset_right = -12
-	_sidebar_panel.offset_bottom = 456
-	root.add_child(_sidebar_panel)
+	_sidebar_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sidebar_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sidebar_wrapper.add_child(_sidebar_panel)
 
 	var sb_vbox := VBoxContainer.new()
 	sb_vbox.add_theme_constant_override("separation", 6)
 	_sidebar_panel.add_child(sb_vbox)
 
 	var tab_row := HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 4)
+	tab_row.add_theme_constant_override("separation", 3)
 	sb_vbox.add_child(tab_row)
 
 	var tab_specs: Array[Array] = [
 		["building", "Bld"],
+		["defense", "Def"],
 		["infantry", "Inf"],
 		["vehicle", "Veh"],
 	]
@@ -252,6 +268,14 @@ func _build_ui(world: WorldManager, camera: CameraManager) -> void:
 	_prod_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sb_vbox.add_child(_prod_status_lbl)
 
+	_prod_progress_bar = ProgressBar.new()
+	_prod_progress_bar.min_value = 0.0
+	_prod_progress_bar.max_value = 100.0
+	_prod_progress_bar.value = 0.0
+	_prod_progress_bar.show_percentage = false
+	_prod_progress_bar.custom_minimum_size = Vector2(0, 12)
+	sb_vbox.add_child(_prod_progress_bar)
+
 	_prod_list = VBoxContainer.new()
 	_prod_list.add_theme_constant_override("separation", 6)
 	_prod_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -262,7 +286,8 @@ func _build_ui(world: WorldManager, camera: CameraManager) -> void:
 		if production == null or resources == null:
 			return
 		var p_f: String = Services.player_faction(self)
-		if _active_tab == "building" and not production.get_ready_building(p_f).is_empty():
+		var is_struct: bool = _active_tab == "building" or _active_tab == "defense"
+		if is_struct and not production.get_ready_for_tab(p_f, _active_tab).is_empty():
 			selection.cancel_placement()
 		else:
 			production.cancel_item(_active_tab, p_f, resources)
@@ -362,8 +387,9 @@ func _on_prod_item_pressed(item_id: String) -> void:
 	if production == null:
 		return
 	var player_f: String = Services.player_faction(self)
-	if _active_tab == "building" and production.get_ready_building(player_f) == item_id:
-		selection.arm_building_placement(item_id)
+	var is_struct: bool = _active_tab == "building" or _active_tab == "defense"
+	if is_struct and production.get_ready_for_tab(player_f, _active_tab) == item_id:
+		selection.arm_building_placement(item_id, _active_tab)
 		return
 	production.queue_item(_active_tab, item_id, player_f, buildings)
 
@@ -459,25 +485,41 @@ func _process(_delta: float) -> void:
 
 
 func _refresh_production_sidebar(player_f: String) -> void:
-	if production == null or _sidebar_panel == null or not _sidebar_panel.visible:
+	if production == null or _sidebar_wrapper == null or not _sidebar_wrapper.visible:
 		return
+	if _power_bar != null:
+		_power_bar.queue_redraw()
 	if _last_built_tab != _active_tab:
 		_rebuild_production_items()
 	for tk in _tab_btns.keys():
 		var tb: Button = _tab_btns[tk]
-		var lbl: String = "Bld" if tk == "building" else ("Inf" if tk == "infantry" else "Veh")
+		var lbl: String = _tab_short_label(str(tk))
 		tb.text = "%s*" % lbl if str(tk) == _active_tab else lbl
 
-	var ready_b: String = production.get_ready_building(player_f)
+	var is_struct: bool = _active_tab == "building" or _active_tab == "defense"
+	var ready_id: String = production.get_ready_for_tab(player_f, _active_tab) if is_struct else ""
 	var active: Dictionary = production.get_active_entry(player_f, _active_tab)
-	if _active_tab == "building" and not ready_b.is_empty():
+	if is_struct and not ready_id.is_empty():
 		_prod_status_lbl.text = "READY: Tap map"
+		if _prod_progress_bar != null:
+			_prod_progress_bar.value = 100.0
+			_prod_progress_bar.modulate = Color(0.32, 0.95, 0.56)
 	elif active.is_empty():
 		_prod_status_lbl.text = "Queue: Idle"
+		if _prod_progress_bar != null:
+			_prod_progress_bar.value = 0.0
+			_prod_progress_bar.modulate = Color(0.55, 0.65, 0.78)
 	else:
-		var pct: int = int(round(float(active["progress"]) * 100.0))
-		var hold: String = " (No Cr)" if bool(active["stalled"]) else ""
+		var pct_f: float = float(active["progress"]) * 100.0
+		var pct: int = int(round(pct_f))
+		var stalled: bool = bool(active["stalled"])
+		var hold: String = " (No Cr)" if stalled else ""
 		_prod_status_lbl.text = "%d%%%s" % [pct, hold]
+		if _prod_progress_bar != null:
+			_prod_progress_bar.value = clampf(pct_f, 0.0, 100.0)
+			_prod_progress_bar.modulate = (
+				Color(0.98, 0.72, 0.18) if stalled else Color(0.28, 0.85, 1.0)
+			)
 
 	for entry in _prod_item_btns:
 		var item_id: String = str(entry["id"])
@@ -485,7 +527,7 @@ func _refresh_production_sidebar(player_f: String) -> void:
 		var cost_v: int = int(entry["cost"])
 		var btn: Button = entry["btn"]
 		var q_cnt: int = production.get_queue_count(player_f, _active_tab, item_id)
-		var is_ready: bool = _active_tab == "building" and ready_b == item_id
+		var is_ready: bool = is_struct and ready_id == item_id
 		var can_q: bool = production.can_queue_item(_active_tab, item_id, player_f, buildings)
 		if is_ready:
 			btn.text = "%s [PLACE]" % s_name
@@ -496,3 +538,53 @@ func _refresh_production_sidebar(player_f: String) -> void:
 		else:
 			btn.text = "%s $%d" % [s_name, cost_v]
 			btn.disabled = not can_q
+
+
+func _tab_short_label(tab_key: String) -> String:
+	if tab_key == "building":
+		return "Bld"
+	if tab_key == "defense":
+		return "Def"
+	if tab_key == "infantry":
+		return "Inf"
+	return "Veh"
+
+
+func _draw_power_meter() -> void:
+	if _power_bar == null or buildings == null:
+		return
+	var sz: Vector2 = _power_bar.size
+	_power_bar.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.07, 0.09, 0.12, 0.94))
+	_power_bar.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.32, 0.40, 0.48), false, 1.2)
+	var player_f: String = Services.player_faction(self)
+	var pwr: Dictionary = buildings.get_power_balance(player_f)
+	var produced: float = float(pwr["produced"])
+	var drained: float = float(pwr["drained"])
+	var net_pwr: int = int(pwr["net"])
+	var low_pwr: bool = bool(pwr["low_power"])
+	var max_scale: float = maxf(240.0, maxf(produced, drained) * 1.15)
+	var segs: int = 12
+	var gap: float = 3.0
+	var pad: float = 4.0
+	var usable_h: float = maxf(20.0, sz.y - pad * 2.0)
+	var seg_h: float = (usable_h - gap * float(segs - 1)) / float(segs)
+	var prod_segs: int = clampi(int(ceil(produced / max_scale * float(segs))), 0, segs)
+	var drain_ratio: float = clampf(drained / max_scale, 0.0, 1.0)
+	var fill_col := Color(0.18, 0.86, 0.44)
+	if low_pwr:
+		fill_col = Color(0.95, 0.24, 0.22)
+	elif net_pwr <= 40:
+		fill_col = Color(0.96, 0.72, 0.16)
+	for i in range(segs):
+		var sy: float = sz.y - pad - seg_h - float(i) * (seg_h + gap)
+		var r := Rect2(pad, sy, maxf(4.0, sz.x - pad * 2.0), seg_h)
+		var lit: bool = i < prod_segs
+		var col: Color = fill_col if lit else Color(0.16, 0.20, 0.24, 0.75)
+		_power_bar.draw_rect(r, col)
+	var marker_y: float = sz.y - pad - drain_ratio * usable_h
+	_power_bar.draw_line(
+		Vector2(1.0, marker_y),
+		Vector2(sz.x - 1.0, marker_y),
+		Color(1.0, 0.96, 0.82, 0.95),
+		2.0
+	)

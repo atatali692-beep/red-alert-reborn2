@@ -8,11 +8,12 @@ signal production_completed(faction_id: String, tab: String, item_id: String)
 signal building_placed(faction_id: String, type_id: String, origin: Vector2i, building_id: int)
 signal unit_trained(faction_id: String, type_id: String, unit_id: int)
 
-const TABS: Array[String] = ["building", "infantry", "vehicle"]
+const TABS: Array[String] = ["building", "defense", "infantry", "vehicle"]
 const MAX_QUEUE_LEN: int = 6
 
 var _queues: Dictionary = {}
 var _ready_building: Dictionary = {}
+var _ready_defense: Dictionary = {}
 var _data_registry: Node = null
 
 
@@ -23,6 +24,7 @@ func set_dependencies(p_data_registry: Node) -> void:
 func reset() -> void:
 	_queues.clear()
 	_ready_building.clear()
+	_ready_defense.clear()
 
 
 func get_available_items(tab: String, faction_id: String) -> Array[Dictionary]:
@@ -30,11 +32,16 @@ func get_available_items(tab: String, faction_id: String) -> Array[Dictionary]:
 	if reg == null:
 		return []
 	var out: Array[Dictionary] = []
-	if tab == "building":
+	if tab == "building" or tab == "defense":
 		var b_dict: Dictionary = reg.get("buildings")
 		for key in b_dict.keys():
 			var d: Dictionary = b_dict[key]
-			if str(d.get("faction", "")) == faction_id and bool(d.get("buildable", false)):
+			var d_tab: String = str(d.get("category_tab", "building"))
+			if (
+				str(d.get("faction", "")) == faction_id
+				and bool(d.get("buildable", false))
+				and d_tab == tab
+			):
 				out.append(d)
 	else:
 		var u_dict: Dictionary = reg.get("units")
@@ -57,7 +64,7 @@ func can_queue_item(
 		return false
 	if not bool(def.get("buildable", false)):
 		return false
-	if tab == "building" and not get_ready_building(faction_id).is_empty():
+	if (tab == "building" or tab == "defense") and not get_ready_for_tab(faction_id, tab).is_empty():
 		return false
 	var prereq: String = str(def.get("prerequisite", ""))
 	if not prereq.is_empty() and not buildings.has_building_type(prereq, faction_id):
@@ -78,8 +85,8 @@ func queue_item(
 	var total_cost: int = maxi(1, int(def.get("cost", 100)))
 	var build_time: float = maxf(0.5, float(def.get("build_time", 4.0)))
 	var q: Array = _get_queue(faction_id, tab)
-	# Building tab allows one active structure construction at a time
-	if tab == "building" and not q.is_empty():
+	# Building and Defense tabs each allow one active structure construction at a time
+	if (tab == "building" or tab == "defense") and not q.is_empty():
 		return false
 	q.append({
 		"id": item_id,
@@ -126,17 +133,24 @@ func get_ready_building(faction_id: String) -> String:
 	return str(_ready_building.get(faction_id, ""))
 
 
+func get_ready_for_tab(faction_id: String, tab: String) -> String:
+	if tab == "defense":
+		return str(_ready_defense.get(faction_id, ""))
+	return str(_ready_building.get(faction_id, ""))
+
+
 func place_ready_building(
 	faction_id: String,
 	origin: Vector2i,
 	world: WorldManager,
 	buildings: BuildingManager,
-	units: UnitManager
+	units: UnitManager,
+	tab: String = "building"
 ) -> int:
-	var ready_id: String = get_ready_building(faction_id)
+	var ready_id: String = get_ready_for_tab(faction_id, tab)
 	if ready_id.is_empty():
 		return -1
-	var def: Dictionary = _get_item_def("building", ready_id)
+	var def: Dictionary = _get_item_def(tab, ready_id)
 	if def.is_empty():
 		return -1
 	var fp_arr: Array = def.get("footprint", [2, 2])
@@ -146,7 +160,10 @@ func place_ready_building(
 	var bid: int = buildings.spawn_building(ready_id, origin, world, faction_id)
 	if bid <= 0:
 		return -1
-	_ready_building.erase(faction_id)
+	if tab == "defense":
+		_ready_defense.erase(faction_id)
+	else:
+		_ready_building.erase(faction_id)
 	building_placed.emit(faction_id, ready_id, origin, bid)
 
 	# Classic RA2 refinery perk: spawns a free ore harvester immediately
@@ -214,6 +231,9 @@ func _complete_entry(
 	if tab == "building":
 		_ready_building[faction_id] = item_id
 		return
+	if tab == "defense":
+		_ready_defense[faction_id] = item_id
+		return
 	var prod: Dictionary = buildings.find_producer_building(tab, faction_id)
 	if prod.is_empty() or units == null or world == null:
 		return
@@ -238,6 +258,6 @@ func _get_item_def(tab: String, item_id: String) -> Dictionary:
 	var reg: Node = _data_registry if _data_registry != null else Services.data_registry(self)
 	if reg == null:
 		return {}
-	if tab == "building":
+	if tab == "building" or tab == "defense":
 		return reg.call("get_building", item_id)
 	return reg.call("get_unit", item_id)

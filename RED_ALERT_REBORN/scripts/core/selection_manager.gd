@@ -19,6 +19,7 @@ var attack_move_armed: bool = false
 var queue_mode: bool = false
 var group_assign_mode: bool = false
 var placement_active: bool = false
+var placement_tab: String = "building"
 var placement_type_id: String = ""
 var placement_cell: Vector2i = Vector2i(10, 20)
 var placement_footprint: Vector2i = Vector2i(2, 2)
@@ -53,10 +54,11 @@ func handle_tap(world_iso_pos: Vector2, is_double_tap: bool, camera: Camera2D) -
 	if placement_active and production != null:
 		update_placement_hover(world_iso_pos)
 		var bid: int = production.place_ready_building(
-			player_f, placement_cell, world, buildings, units
+			player_f, placement_cell, world, buildings, units, placement_tab
 		)
 		if bid > 0:
 			placement_active = false
+			placement_tab = "building"
 			placement_type_id = ""
 			var placed_b: Dictionary = buildings.get_building(bid)
 			if not placed_b.is_empty():
@@ -200,7 +202,7 @@ func toggle_group_assign_mode() -> bool:
 	return group_assign_mode
 
 
-func arm_building_placement(type_id: String) -> bool:
+func arm_building_placement(type_id: String, tab: String = "building") -> bool:
 	var reg: Node = Services.data_registry(self)
 	if reg == null or type_id.is_empty():
 		return false
@@ -209,6 +211,7 @@ func arm_building_placement(type_id: String) -> bool:
 		return false
 	var fp_arr: Array = def.get("footprint", [2, 2])
 	placement_active = true
+	placement_tab = tab
 	placement_type_id = type_id
 	placement_footprint = Vector2i(int(fp_arr[0]), int(fp_arr[1]))
 	attack_move_armed = false
@@ -220,6 +223,7 @@ func arm_building_placement(type_id: String) -> bool:
 
 func cancel_placement() -> void:
 	placement_active = false
+	placement_tab = "building"
 	placement_type_id = ""
 	placement_valid = false
 

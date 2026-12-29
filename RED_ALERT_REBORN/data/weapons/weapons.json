@@ -101,6 +101,30 @@
       "burst": 1,
       "burst_delay": 0.0,
       "muzzle_color": "#38BDF8"
+    },
+    "aegis_arc_lance": {
+      "id": "aegis_arc_lance",
+      "damage": 88.0,
+      "range": 8.6,
+      "cooldown": 2.35,
+      "projectile_speed": 38.0,
+      "projectile_type": "arc_lance",
+      "warhead_id": "ap_precision",
+      "burst": 1,
+      "burst_delay": 0.0,
+      "muzzle_color": "#22D3EE"
+    },
+    "pact_bunker_cannon": {
+      "id": "pact_bunker_cannon",
+      "damage": 62.0,
+      "range": 7.2,
+      "cooldown": 1.65,
+      "projectile_speed": 14.0,
+      "projectile_type": "shell",
+      "warhead_id": "heavy_he",
+      "burst": 1,
+      "burst_delay": 0.0,
+      "muzzle_color": "#FB923C"
     }
   }
 }

@@ -833,6 +833,28 @@ def build_buildings_atlas() -> dict:
     return {"file": "res://assets/sprites/buildings_atlas.png", "size": [1024, 1024], "buildings": entries}
 
 
+def build_buildings_stage6_atlas() -> dict:
+    atlas = ImageRGBA(1024, 512)
+    specs = [
+        ("radar_aegis", "aegis_radar_dome.jpg", 0, 0, 340, 384, [0.5, 0.78], "white"),
+        ("spire_aegis", "aegis_arc_spire.jpg", 340, 0, 340, 384, [0.5, 0.80], "white"),
+        ("turret_pact", "iron_bunker_turret.jpg", 680, 0, 340, 384, [0.5, 0.74], "white"),
+    ]
+    entries = {}
+    for style, fname, x, y, sw, sh, anchor, key_mode in specs:
+        raw = load_image_rgba(SRC_DIR / fname, 560)
+        keyed = key_white_sprite(raw) if key_mode == "white" else key_magenta_sprite(raw, keep_shadow=True)
+        slot = fit_sprite_to_slot(keyed, sw, sh, pad=10, anchor_mode="bottom")
+        atlas.blit_replace(slot, x, y)
+        entries[style] = {"rect": [x, y, sw, sh], "anchor": anchor}
+    atlas.save_png(OUT_DIR / "buildings_stage6_atlas.png")
+    return {
+        "file": "res://assets/sprites/buildings_stage6_atlas.png",
+        "size": [1024, 512],
+        "buildings": entries,
+    }
+
+
 # ---------------------------------------------------------------------------
 # 4. Explosion Atlas (512x512 RGBA, 2px edge-trimmed cells)
 # ---------------------------------------------------------------------------
@@ -1230,6 +1252,8 @@ def build_manifest(meta: dict) -> dict:
          "original_ai_assisted", "assets/source/harvester_8dir.jpg"),
         ("unit_infantry_8dir_2state", "assets/sprites/infantry_atlas.png", "unit_infantry_atlas", [1024, 512],
          "original_ai_assisted", "assets/source/striker_8dir.jpg"),
+        ("stage6_buildings_atlas", "assets/sprites/buildings_stage6_atlas.png", "building_atlas", [1024, 512],
+         "original_ai_assisted", "assets/source/aegis_radar_dome.jpg"),
     ]
     assets = []
     for aid, rel_path, category, dims, status, src_ref in atlas_specs:
@@ -1264,7 +1288,7 @@ def build_manifest(meta: dict) -> dict:
     manifest = {
         "schema_version": "1.0.0",
         "project": "RED ALERT REBORN",
-        "stage": "Stage 5 — Dedicated Building Art, Base Defenses, Fog of War & Smart AI",
+        "stage": "Stage 6 — 4-Tab Sidebar, Power Gauge, Radar Dome, Arc Spire & Iron Bunker Turret",
         "projection": "2:1 dimetric (128x64 HD tile, NW sun light vector)",
         "generated_at": created,
         "assets": assets,
@@ -1297,17 +1321,21 @@ def main() -> int:
     iron_meta = build_vehicle_8dir_atlas("ironclad_8dir.jpg", "ironclad_tank_atlas.png", 218)
     harv_meta = build_vehicle_8dir_atlas("harvester_8dir.jpg", "harvester_atlas.png", 220)
 
-    print("[7/7] Baking infantry_atlas.png (2 units x 8 dir x idle/fire HD painted)...")
+    print("[7/8] Baking infantry_atlas.png (2 units x 8 dir x idle/fire HD painted)...")
     inf_meta = build_infantry_atlas()
 
+    print("[8/8] Baking buildings_stage6_atlas.png (1024x512, 3 dedicated Stage 6 structures)...")
+    bld6_meta = build_buildings_stage6_atlas()
+
     meta = {
-        "schema_version": "1.3.0",
+        "schema_version": "1.4.0",
         "projection": "2:1 dimetric",
         "tile_width": 128,
         "tile_height": 64,
         "terrain": terrain_meta,
         "ore": ore_meta,
         "buildings": bld_meta,
+        "buildings_stage6": bld6_meta,
         "explosion": exp_meta,
         "vehicles": {
             "tank_aegis": van_meta,

@@ -116,7 +116,8 @@ func _detonate(
 	if ptype == "tracer":
 		effects.spawn_spark(impact_pos, p["color"])
 	else:
-		effects.spawn_explosion(impact_pos, 0.55 if ptype == "rail_bolt" else 0.9, p["color"])
+		var escale: float = 0.65 if ptype == "arc_lance" else (0.55 if ptype == "rail_bolt" else 0.9)
+		effects.spawn_explosion(impact_pos, escale, p["color"])
 
 	if splash > 0.05:
 		_apply_splash_units(

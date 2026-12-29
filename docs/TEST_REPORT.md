@@ -7,16 +7,17 @@
 
 | Check | Method | Result |
 | :--- | :--- | :--- |
-| Stage 1–5 Asset Manifest & Integrity | `python3 RED_ALERT_REBORN/tools/validate_assets.py` | **PASS** (exit `0`; 9 assets, 3.82 MB disk, 14.25 MB raw VRAM, ~1.78 MB est. ETC2/ASTC, `buildings_atlas.png` `1024×1024` w/ 8 dedicated structures) |
-| Stage 1–5 Atlas Baking Pipeline | `python3 RED_ALERT_REBORN/tools/bake_isometric_assets.py` | **PASS** (24.69 s; 8 RGBA PNG atlases + `atlases_meta.json` v1.3.0 + `assets_manifest.json`) |
+| Stage 1–6 Asset Manifest & Integrity | `python3 RED_ALERT_REBORN/tools/validate_assets.py` | **PASS** (exit `0`; 10 assets, 4.29 MB disk, 16.25 MB raw VRAM, ~2.03 MB est. ETC2/ASTC, incl. `buildings_stage6_atlas.png` `1024×512`) |
+| Stage 1–6 Atlas Baking Pipeline | `python3 RED_ALERT_REBORN/tools/bake_isometric_assets.py` | **PASS** (27.50 s; 9 RGBA PNG atlases + `atlases_meta.json` v1.4.0 + `assets_manifest.json`) |
 | Stage 2 3-Map Simulator & Collision Check | `python3 RED_ALERT_REBORN/tools/render_stage2_previews.py` | **PASS** (`frontier_crossing`: 17 steps/0 coll, `twin_canyons`: 30 steps/0 coll, `delta_bastion`: 36 steps/0 coll) |
-| JSON Data Catalog Integrity | `python3` JSON parse across `data/` & `assets/` | **PASS** (10 JSON files, 0 parse errors) |
-| GDScript Basic Static Sanity | `python3` bracket balance, `res://` existence, line len `<= 100`, bare autoload check | **PASS** (27 `.gd` files, 0 errors) |
+| JSON Data Catalog Integrity | `python3` JSON parse + cross-ref across `data/` & `assets/` | **PASS** (10 JSON files, 0 parse/reference/overlap errors) |
+| GDScript Basic Static Sanity | `python3` bracket balance, `res://` existence, line len `<= 100`, bare autoload check | **PASS** (28 `.gd` files, 0 errors) |
 | Stage 3 Tactical Composite Generator | `python3 RED_ALERT_REBORN/tools/render_stage3_preview.py` | **PASS** (exit `0`; `docs/preview_stage3_combat.png` generated & inspected) |
 | Stage 4 Economy Composite Generator | `python3 RED_ALERT_REBORN/tools/render_stage4_preview.py` | **PASS** (exit `0`; `docs/preview_stage4_economy.png` generated & inspected) |
 | Stage 5 Dedicated Art & Fog Composite | `python3 RED_ALERT_REBORN/tools/render_stage5_preview.py` | **PASS** (exit `0`; `docs/preview_stage5.png` generated & inspected) |
+| Stage 6 Sidebar, Radar & Defenses Composite | `python3 RED_ALERT_REBORN/tools/render_stage6_preview.py` | **PASS** (exit `0`; `docs/preview_stage6.png` generated & inspected) |
 | Web Dossier Build & Type Check | `compile_applet` + `lint_applet` | **PASS** (`vite build` + `tsc --noEmit`) |
-| CI Workflow & `gdlint` Mirror Check | `python3` check on `.github/workflows/godot-android-ci.yml` + 27 `.gd` files | **PASS** (SDK 36 / `36.1.0`; `validate_assets.py` not yet invoked in CI — **KI-012**) |
+| CI Workflow & `gdlint` Mirror Check | `python3` check on `.github/workflows/godot-android-ci.yml` + 28 `.gd` files | **PASS** (SDK 36 / `36.1.0`; `validate_assets.py` not yet invoked in CI — **KI-012**) |
 
 ## 2. CI Run History & Fixes
 
@@ -85,4 +86,14 @@
 - Stage 5 Godot 4.8 headless import & `res://tests/run_stage5_tests.gd` — **NOT YET VERIFIED**
 - Live in-engine Godot screenshots & profiler draw-call/VRAM capture — **NOT YET VERIFIED**
 - Post-Stage-5 Android ARM64 debug APK export & real-device `20 / 30 / 60 Hz` profiling — **NOT YET VERIFIED**
+
+## 7. Verification Status (Post-Stage 6 4-Tab Sidebar, Power Meter, Radar & Defenses)
+
+- Stage 1–6 asset manifest, license metadata, SHA-256 hashes & PNG headers (`validate_assets.py`) — **PASS** locally (10 assets, `4.29 MB` disk, `16.25 MB` raw VRAM, `~2.03 MB` est. ETC2/ASTC)
+- Stage 6 static audit (10 JSON + 28 `.gd` files, cross-refs, map spawn overlaps) — **PASS** locally (0 errors, 0 bare singletons, all lines `<= 100` chars)
+- Stage 6 cutouts (`buildings_stage6_atlas.png`: `radar_aegis`, `spire_aegis`, `turret_pact`) — **INSPECTED**
+- Offline Stage 6 composite (`docs/preview_stage6.png`) — **INSPECTED** (pipeline composite only, not live Godot render)
+- Stage 6 Godot 4.8 headless import & `res://tests/run_stage6_tests.gd` — **NOT YET VERIFIED**
+- Live in-engine Godot screenshots & profiler draw-call/VRAM capture — **NOT YET VERIFIED**
+- Post-Stage-6 Android ARM64 debug APK export & real-device `20 / 30 / 60 Hz` profiling — **NOT YET VERIFIED**
 
