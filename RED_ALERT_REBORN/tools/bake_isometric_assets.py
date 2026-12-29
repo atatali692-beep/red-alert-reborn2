@@ -409,7 +409,7 @@ def _make_diamond_tile(
     v_off: float,
     uv_scale: float,
     tint: tuple[float, float, float] = (1.0, 1.0, 1.0),
-    bevel: float = 0.015,
+    bevel: float = 0.0,
 ) -> ImageRGBA:
     tile = ImageRGBA(tw, th)
     hw = tw * 0.5
@@ -419,62 +419,191 @@ def _make_diamond_tile(
         for x in range(tw):
             dx = (x + 0.5 - hw) / hw
             dist = abs(dx) + abs(dy)
-            if dist > 1.04:
+            if dist > 1.045:
                 continue
-            # Seamless 1px overdraw eliminates dark hairline gaps between dimetric cells
-            alpha = 255
             wu = (dx + dy) * uv_scale + u_off
             wv = (dy - dx) * uv_scale + v_off
             r, g, b = _sample_wrap(tex, wu, wv)
-            edge_shade = 1.0 - max(0.0, dist - 0.86) * bevel * 2.0
-            nw_bias = 1.0 + (-dx * 0.012 - dy * 0.018)
+            edge_shade = 1.0 - max(0.0, dist - 0.88) * bevel * 2.0
+            nw_bias = 1.0 + (-dx * 0.008 - dy * 0.012)
             mult = edge_shade * nw_bias
             tile.set(
                 x, y,
                 clamp_u8(r * tint[0] * mult),
                 clamp_u8(g * tint[1] * mult),
                 clamp_u8(b * tint[2] * mult),
-                alpha,
+                255,
             )
     return tile
 
 
 def _make_road_tile(grass: ImageRGBA, road: ImageRGBA, tw: int, th: int, mode: str) -> ImageRGBA:
-    tile = _make_diamond_tile(grass, tw, th, 40.0, 20.0, 112.0, (0.99, 1.0, 0.97), 0.01)
+    tile = _make_diamond_tile(grass, tw, th, 40.0, 20.0, 112.0, (0.99, 1.0, 0.97), 0.0)
     hw, hh = tw * 0.5, th * 0.5
     for y in range(th):
         dy = (y + 0.5 - hh) / hh
         for x in range(tw):
             dx = (x + 0.5 - hw) / hw
-            if abs(dx) + abs(dy) > 1.04:
+            if abs(dx) + abs(dy) > 1.045:
                 continue
-            lx = dx + dy
-            ly = dy - dx
+            lx = dx + dy  # +1 on SE edge (x+1), -1 on NW edge (x-1)
+            ly = dy - dx  # +1 on SW edge (y+1), -1 on NE edge (y-1)
             on_road = False
             shoulder = False
             center_line = False
             if mode == "ne_sw":
-                on_road = abs(ly) < 0.66
-                shoulder = 0.56 <= abs(ly) < 0.72
-                center_line = abs(ly) < 0.045 and abs(lx) < 0.42
+                on_road = abs(ly) < 0.64
+                shoulder = 0.53 <= abs(ly) < 0.72
+                center_line = abs(ly) < 0.042 and abs(lx) < 0.44
             elif mode == "nw_se":
-                on_road = abs(lx) < 0.66
-                shoulder = 0.56 <= abs(lx) < 0.72
-                center_line = abs(lx) < 0.045 and abs(ly) < 0.42
-            else:
-                on_road = abs(lx) < 0.66 or abs(ly) < 0.66
-                shoulder = abs(lx) >= 0.56 and abs(ly) >= 0.56 and on_road
+                on_road = abs(lx) < 0.64
+                shoulder = 0.53 <= abs(lx) < 0.72
+                center_line = abs(lx) < 0.042 and abs(ly) < 0.44
+            elif mode == "cross":
+                on_road = abs(lx) < 0.64 or abs(ly) < 0.64
+                shoulder = abs(lx) >= 0.53 and abs(ly) >= 0.53 and on_road
+            elif mode == "curve_ne_se":
+                # Connects NE (ly < 0) and SE (lx > 0)
+                on_road = (abs(lx) < 0.64 and ly < 0.64) or (abs(ly) < 0.64 and lx > -0.64)
+                shoulder = on_road and (lx <= -0.53 or ly >= 0.53)
+                d_arc = math.sqrt((lx - 1.0) ** 2 + (ly + 1.0) ** 2)
+                center_line = abs(d_arc - 1.0) < 0.045
+            elif mode == "curve_se_sw":
+                on_road = (abs(ly) < 0.64 and lx > -0.64) or (abs(lx) < 0.64 and ly > -0.64)
+                shoulder = on_road and (lx <= -0.53 or ly <= -0.53)
+                d_arc = math.sqrt((lx - 1.0) ** 2 + (ly - 1.0) ** 2)
+                center_line = abs(d_arc - 1.0) < 0.045
+            elif mode == "curve_sw_nw":
+                on_road = (abs(lx) < 0.64 and ly > -0.64) or (abs(ly) < 0.64 and lx < 0.64)
+                shoulder = on_road and (lx >= 0.53 or ly <= -0.53)
+                d_arc = math.sqrt((lx + 1.0) ** 2 + (ly - 1.0) ** 2)
+                center_line = abs(d_arc - 1.0) < 0.045
+            elif mode == "curve_nw_ne":
+                on_road = (abs(ly) < 0.64 and lx < 0.64) or (abs(lx) < 0.64 and ly < 0.64)
+                shoulder = on_road and (lx >= 0.53 or ly >= 0.53)
+                d_arc = math.sqrt((lx + 1.0) ** 2 + (ly + 1.0) ** 2)
+                center_line = abs(d_arc - 1.0) < 0.045
+
             if on_road:
                 rr, rg, rb = _sample_wrap(road, lx * 110.0 + 128.0, ly * 110.0 + 128.0)
                 if center_line:
-                    rr = clamp_u8(rr * 0.4 + 206 * 0.6)
-                    rg = clamp_u8(rg * 0.4 + 194 * 0.6)
-                    rb = clamp_u8(rb * 0.4 + 128 * 0.6)
+                    rr = clamp_u8(rr * 0.35 + 214 * 0.65)
+                    rg = clamp_u8(rg * 0.35 + 198 * 0.65)
+                    rb = clamp_u8(rb * 0.35 + 122 * 0.65)
                 elif shoulder:
-                    rr = clamp_u8(rr * 0.72 + 132 * 0.28)
-                    rg = clamp_u8(rg * 0.72 + 118 * 0.28)
-                    rb = clamp_u8(rb * 0.72 + 88 * 0.28)
+                    rr = clamp_u8(rr * 0.62 + 136 * 0.38)
+                    rg = clamp_u8(rg * 0.62 + 122 * 0.38)
+                    rb = clamp_u8(rb * 0.62 + 90 * 0.38)
                 tile.set(x, y, rr, rg, rb, 255)
+    return tile
+
+
+def _make_shore_overlay(dirt: ImageRGBA, tw: int, th: int, edge: str) -> ImageRGBA:
+    tile = ImageRGBA(tw, th)
+    hw, hh = tw * 0.5, th * 0.5
+    for y in range(th):
+        dy = (y + 0.5 - hh) / hh
+        for x in range(tw):
+            dx = (x + 0.5 - hw) / hw
+            if abs(dx) + abs(dy) > 1.045:
+                continue
+            lx = dx + dy  # -1 NW, +1 SE
+            ly = dy - dx  # -1 NE, +1 SW
+            if edge == "ne":
+                d = ly + 1.0
+                wave = math.sin(lx * 7.2 + 0.4) * 0.06
+            elif edge == "se":
+                d = 1.0 - lx
+                wave = math.sin(ly * 7.0 + 1.1) * 0.06
+            elif edge == "sw":
+                d = 1.0 - ly
+                wave = math.sin(lx * 7.4 + 2.0) * 0.06
+            else:  # nw
+                d = lx + 1.0
+                wave = math.sin(ly * 7.1 + 2.8) * 0.06
+            nd = d + wave
+            if nd < 0.24:
+                dr, dg, db = _sample_wrap(dirt, lx * 92.0 + 64.0, ly * 92.0 + 64.0)
+                fade = clamp_u8((1.0 - max(0.0, nd - 0.14) / 0.10) * 245.0)
+                tile.set(x, y, clamp_u8(dr * 1.05), clamp_u8(dg * 0.99), clamp_u8(db * 0.84), fade)
+            elif nd < 0.34:
+                foam_t = 1.0 - (nd - 0.24) / 0.10
+                tile.set(x, y, 210, 232, 238, clamp_u8(foam_t * 165.0))
+    return tile
+
+
+def _make_bridge_tile(water: ImageRGBA, bridge: ImageRGBA, tw: int, th: int, axis: str) -> ImageRGBA:
+    tile = _make_diamond_tile(water, tw, th, 20.0, 20.0, 96.0, (0.86, 0.92, 0.98), 0.0)
+    hw, hh = tw * 0.5, th * 0.5
+    for y in range(th):
+        dy = (y + 0.5 - hh) / hh
+        for x in range(tw):
+            dx = (x + 0.5 - hw) / hw
+            if abs(dx) + abs(dy) > 1.045:
+                continue
+            lx = dx + dy
+            ly = dy - dx
+            cross_v = abs(ly) if axis == "x" else abs(lx)
+            along_v = lx if axis == "x" else ly
+            if cross_v < 0.78:
+                br, bg, bb = _sample_wrap(bridge, lx * 118.0 + 32.0, ly * 118.0 + 24.0)
+                if cross_v >= 0.65:
+                    # Raised steel/concrete guardrail curb
+                    br = clamp_u8(br * 0.72 + 128 * 0.28)
+                    bg = clamp_u8(bg * 0.72 + 132 * 0.28)
+                    bb = clamp_u8(bb * 0.72 + 138 * 0.28)
+                elif abs(along_v * 3.0 - round(along_v * 3.0)) < 0.06:
+                    br = clamp_u8(br * 0.80)
+                    bg = clamp_u8(bg * 0.80)
+                    bb = clamp_u8(bb * 0.80)
+                tile.set(x, y, br, bg, bb, 255)
+    return tile
+
+
+def _make_ramp_tile(dirt: ImageRGBA, cliff: ImageRGBA, tw: int, th: int, axis: str) -> ImageRGBA:
+    tile = _make_diamond_tile(dirt, tw, th, 50.0, 42.0, 102.0, (0.96, 0.93, 0.84), 0.02)
+    hw, hh = tw * 0.5, th * 0.5
+    for y in range(th):
+        dy = (y + 0.5 - hh) / hh
+        for x in range(tw):
+            dx = (x + 0.5 - hw) / hw
+            if abs(dx) + abs(dy) > 1.045:
+                continue
+            lx = dx + dy
+            ly = dy - dx
+            along = lx if axis == "x" else ly
+            across = abs(ly) if axis == "x" else abs(lx)
+            cr, cg, cb = _sample_wrap(cliff, lx * 96.0 + 16.0, ly * 96.0 + 48.0)
+            if across < 0.68:
+                # Graded light earth/concrete ramp surface with clear tread ribs
+                stripe = 0.88 if (int((along + 2.0) * 6.0) % 2 == 0) else 1.06
+                shade = (0.94 + along * 0.14) * stripe
+                tile.set(
+                    x, y,
+                    clamp_u8((cr * 0.55 + 178 * 0.45) * shade),
+                    clamp_u8((cg * 0.55 + 158 * 0.45) * shade),
+                    clamp_u8((cb * 0.55 + 124 * 0.45) * shade),
+                    255,
+                )
+            else:
+                tile.set(x, y, clamp_u8(cr * 0.78), clamp_u8(cg * 0.74), clamp_u8(cb * 0.68), 255)
+    return tile
+
+
+def _make_overlay_diamond(tw: int, th: int, fill_rgba: tuple[int, int, int, int], border_rgba: tuple[int, int, int, int], thickness: float = 0.08) -> ImageRGBA:
+    tile = ImageRGBA(tw, th)
+    hw, hh = tw * 0.5, th * 0.5
+    for y in range(th):
+        dy = (y + 0.5 - hh) / hh
+        for x in range(tw):
+            dx = (x + 0.5 - hw) / hw
+            dist = abs(dx) + abs(dy)
+            if dist > 1.0:
+                continue
+            if dist >= 1.0 - thickness:
+                tile.set(x, y, *border_rgba)
+            elif fill_rgba[3] > 0:
+                tile.set(x, y, *fill_rgba)
     return tile
 
 
@@ -486,22 +615,45 @@ def build_terrain_atlas() -> dict:
     bridge = load_image_rgba(SRC_DIR / "terrain_bridge.jpg", 256)
     cliff = load_image_rgba(SRC_DIR / "terrain_cliff.jpg", 256)
 
-    atlas = ImageRGBA(512, 256)
+    atlas = ImageRGBA(512, 512)
     tw, th = 128, 64
 
     tiles = {
-        "grass_a": (0, 0, _make_diamond_tile(grass, tw, th, 0.0, 0.0, 112.0, (1.01, 1.02, 0.96), 0.008)),
-        "grass_b": (1, 0, _make_diamond_tile(grass, tw, th, 64.0, 64.0, 112.0, (0.98, 1.00, 0.94), 0.008)),
-        "grass_wild": (2, 0, _make_diamond_tile(grass, tw, th, 128.0, 32.0, 112.0, (0.96, 0.99, 0.90), 0.01)),
-        "dirt_edge": (3, 0, _make_diamond_tile(dirt, tw, th, 16.0, 24.0, 96.0, (0.98, 0.95, 0.89), 0.02)),
+        # Row 0: Seamless meadow variants + dirt edge
+        "grass_a": (0, 0, _make_diamond_tile(grass, tw, th, 0.0, 0.0, 112.0, (1.01, 1.02, 0.96), 0.0)),
+        "grass_b": (1, 0, _make_diamond_tile(grass, tw, th, 72.0, 64.0, 112.0, (0.985, 1.00, 0.95), 0.0)),
+        "grass_wild": (2, 0, _make_diamond_tile(grass, tw, th, 136.0, 32.0, 112.0, (0.965, 0.99, 0.91), 0.0)),
+        "dirt_edge": (3, 0, _make_diamond_tile(dirt, tw, th, 16.0, 24.0, 96.0, (0.98, 0.95, 0.88), 0.0)),
+        # Row 1: Roads + ore bed
         "road_ne_sw": (0, 1, _make_road_tile(grass, road, tw, th, "ne_sw")),
         "road_nw_se": (1, 1, _make_road_tile(grass, road, tw, th, "nw_se")),
         "road_cross": (2, 1, _make_road_tile(grass, road, tw, th, "cross")),
-        "ore_ground": (3, 1, _make_diamond_tile(dirt, tw, th, 92.0, 88.0, 104.0, (0.78, 0.72, 0.56), 0.05)),
-        "water_a": (0, 2, _make_diamond_tile(water, tw, th, 0.0, 0.0, 96.0, (0.97, 1.01, 1.04), 0.01)),
-        "water_b": (1, 2, _make_diamond_tile(water, tw, th, 80.0, 56.0, 96.0, (1.03, 1.05, 1.07), 0.01)),
-        "bridge_deck": (2, 2, _make_diamond_tile(bridge, tw, th, 20.0, 10.0, 112.0, (1.04, 1.02, 0.98), 0.08)),
-        "cliff_rock": (3, 2, _make_diamond_tile(cliff, tw, th, 20.0, 32.0, 96.0, (1.02, 0.98, 0.93), 0.14)),
+        "ore_ground": (3, 1, _make_diamond_tile(dirt, tw, th, 92.0, 88.0, 104.0, (0.78, 0.72, 0.56), 0.02)),
+        # Row 2: Water animation + legacy bridge + cliff top
+        "water_a": (0, 2, _make_diamond_tile(water, tw, th, 0.0, 0.0, 96.0, (0.97, 1.01, 1.04), 0.0)),
+        "water_b": (1, 2, _make_diamond_tile(water, tw, th, 80.0, 56.0, 96.0, (1.03, 1.05, 1.07), 0.0)),
+        "bridge_deck": (2, 2, _make_bridge_tile(water, bridge, tw, th, "x")),
+        "cliff_rock": (3, 2, _make_diamond_tile(cliff, tw, th, 20.0, 32.0, 96.0, (1.02, 0.98, 0.93), 0.06)),
+        # Row 4: Directional shoreline edge overlays (water bank sand + foam)
+        "shore_ne": (0, 4, _make_shore_overlay(dirt, tw, th, "ne")),
+        "shore_se": (1, 4, _make_shore_overlay(dirt, tw, th, "se")),
+        "shore_sw": (2, 4, _make_shore_overlay(dirt, tw, th, "sw")),
+        "shore_nw": (3, 4, _make_shore_overlay(dirt, tw, th, "nw")),
+        # Row 5: Road corner auto-tiles
+        "road_curve_ne_se": (0, 5, _make_road_tile(grass, road, tw, th, "curve_ne_se")),
+        "road_curve_se_sw": (1, 5, _make_road_tile(grass, road, tw, th, "curve_se_sw")),
+        "road_curve_sw_nw": (2, 5, _make_road_tile(grass, road, tw, th, "curve_sw_nw")),
+        "road_curve_nw_ne": (3, 5, _make_road_tile(grass, road, tw, th, "curve_nw_ne")),
+        # Row 6: Directional bridges with guardrails + extra dirt variation
+        "bridge_nw_se": (0, 6, _make_bridge_tile(water, bridge, tw, th, "x")),
+        "bridge_ne_sw": (1, 6, _make_bridge_tile(water, bridge, tw, th, "y")),
+        "dirt_patch_a": (2, 6, _make_diamond_tile(dirt, tw, th, 112.0, 14.0, 96.0, (0.94, 0.90, 0.80), 0.0)),
+        "dirt_patch_b": (3, 6, _make_diamond_tile(dirt, tw, th, 28.0, 140.0, 100.0, (0.88, 0.84, 0.74), 0.0)),
+        # Row 7: Walkable elevation ramps + dimetric grid/buildability overlays
+        "ramp_nw_se": (0, 7, _make_ramp_tile(dirt, cliff, tw, th, "x")),
+        "ramp_ne_sw": (1, 7, _make_ramp_tile(dirt, cliff, tw, th, "y")),
+        "build_grid_ok": (2, 7, _make_overlay_diamond(tw, th, (42, 210, 112, 46), (72, 240, 142, 165), 0.06)),
+        "build_grid_bad": (3, 7, _make_overlay_diamond(tw, th, (225, 58, 52, 56), (255, 92, 84, 175), 0.06)),
     }
 
     rects: dict[str, list[int]] = {}
@@ -514,12 +666,12 @@ def build_terrain_atlas() -> dict:
     cliff_l = cliff.resize_bilinear(128, 64)
     cliff_r = cliff.resize_bilinear(128, 64)
     for i in range(0, len(cliff_l.data), 4):
-        cliff_l.data[i] = clamp_u8(cliff_l.data[i] * 0.85)
-        cliff_l.data[i + 1] = clamp_u8(cliff_l.data[i + 1] * 0.82)
+        cliff_l.data[i] = clamp_u8(cliff_l.data[i] * 0.86)
+        cliff_l.data[i + 1] = clamp_u8(cliff_l.data[i + 1] * 0.83)
         cliff_l.data[i + 2] = clamp_u8(cliff_l.data[i + 2] * 0.78)
         cliff_r.data[i] = clamp_u8(cliff_r.data[i] * 0.56)
         cliff_r.data[i + 1] = clamp_u8(cliff_r.data[i + 1] * 0.54)
-        cliff_r.data[i + 2] = clamp_u8(cliff_r.data[i + 2] * 0.52)
+        cliff_r.data[i + 2] = clamp_u8(cliff_r.data[i + 2] * 0.50)
     atlas.blit_replace(cliff_l, 0, 192)
     atlas.blit_replace(cliff_r, 128, 192)
     rects["cliff_wall_l"] = [0, 192, 128, 64]
@@ -555,7 +707,12 @@ def build_terrain_atlas() -> dict:
     rects["selection_ring"] = [384, 192, 128, 64]
 
     atlas.save_png(OUT_DIR / "terrain_atlas.png")
-    return {"file": "res://assets/sprites/terrain_atlas.png", "size": [512, 256], "tile_size": [128, 64], "tiles": rects}
+    return {
+        "file": "res://assets/sprites/terrain_atlas.png",
+        "size": [512, 512],
+        "tile_size": [128, 64],
+        "tiles": rects,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -999,7 +1156,7 @@ def build_manifest(meta: dict) -> dict:
         "attribution": "Original art created exclusively for RED ALERT REBORN.",
     }
     atlas_specs = [
-        ("terrain_temperate_atlas", "assets/sprites/terrain_atlas.png", "terrain_atlas", [512, 256],
+        ("terrain_temperate_atlas", "assets/sprites/terrain_atlas.png", "terrain_atlas", [512, 512],
          "original_ai_assisted", "assets/source/terrain_grass.jpg"),
         ("ore_patch_golden_atlas", "assets/sprites/ore_atlas.png", "resource_atlas", [512, 128],
          "original_ai_assisted", "assets/source/ore_patch.jpg"),
@@ -1049,7 +1206,7 @@ def build_manifest(meta: dict) -> dict:
     manifest = {
         "schema_version": "1.0.0",
         "project": "RED ALERT REBORN",
-        "stage": "Stage 1 — 2D Isometric Art Vertical Slice",
+        "stage": "Stage 2 — Core World & Isometric Rendering",
         "projection": "2:1 dimetric (128x64 HD tile, NW sun light vector)",
         "generated_at": created,
         "assets": assets,
@@ -1063,7 +1220,7 @@ def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     print("=== Red Alert Reborn — Offline HD Dimetric Baking Pipeline ===")
 
-    print("[1/7] Baking terrain_atlas.png (512x256, seamless meadow + 12 tiles)...")
+    print("[1/7] Baking terrain_atlas.png (512x512, seamless meadow + shorelines + auto-tiles)...")
     terrain_meta = build_terrain_atlas()
 
     print("[2/7] Baking ore_atlas.png (512x128, 4 golden crystal stages)...")
@@ -1086,7 +1243,7 @@ def main() -> int:
     inf_meta = build_infantry_atlas()
 
     meta = {
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "projection": "2:1 dimetric",
         "tile_width": 128,
         "tile_height": 64,

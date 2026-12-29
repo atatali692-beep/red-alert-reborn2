@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "project": "RED ALERT REBORN",
-  "stage": "Stage 1 \u2014 2D Isometric Art Vertical Slice",
+  "stage": "Stage 2 \u2014 Core World & Isometric Rendering",
   "projection": "2:1 dimetric (128x64 HD tile, NW sun light vector)",
   "generated_at": "2026-12-29",
   "assets": [
@@ -11,7 +11,7 @@
       "filename": "assets/sprites/terrain_atlas.png",
       "dimensions": [
         512,
-        256
+        512
       ],
       "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
       "creator": "Red Alert Reborn Original Asset Pipeline",
@@ -20,7 +20,7 @@
       "modification_allowed": true,
       "redistribution_allowed": true,
       "attribution": "Original art created exclusively for RED ALERT REBORN.",
-      "sha256": "427e60451fa82a7b01a1abd63304ead5d36586a760658c8ea152807b0fd964a1",
+      "sha256": "33b8499ef40ab9451b6ec79f5003872a00a0a502bda7a2e7a275da041873c954",
       "origin_status": "original_ai_assisted",
       "source_model_ref": "assets/source/terrain_grass.jpg",
       "baked_texture_ref": "assets/sprites/terrain_atlas.png",
@@ -184,7 +184,7 @@
       "modification_allowed": true,
       "redistribution_allowed": true,
       "attribution": "Original art created exclusively for RED ALERT REBORN.",
-      "sha256": "21a2054fb6ef529a1baf9d60fe3d070357bcc2c5eba89afdd74ff5c7fad5a808",
+      "sha256": "4290b26799c0e93469d9831bbd6d7c0119984d505dcdedf0a48cd0d314980290",
       "origin_status": "original",
       "baked_texture_ref": "assets/sprites/buildings_atlas.png",
       "created_date": "2026-12-29"

@@ -57,15 +57,24 @@ func _draw() -> void:
 	for y in range(world.height):
 		for x in range(world.width):
 			var t: int = world.get_terrain(x, y)
-			var col := Color(0.24, 0.32, 0.21)
+			var z: int = world.get_elevation(x, y)
+			var col := Color(0.24, 0.34, 0.20)
 			if t == WorldManager.TerrainType.WATER:
-				col = Color(0.14, 0.36, 0.56)
+				col = Color(0.12, 0.38, 0.58)
 			elif t == WorldManager.TerrainType.CLIFF:
-				col = Color(0.42, 0.39, 0.35)
-			elif t == WorldManager.TerrainType.ROAD or t == WorldManager.TerrainType.BRIDGE:
-				col = Color(0.48, 0.48, 0.46)
+				col = Color(0.42, 0.38, 0.34)
+			elif t == WorldManager.TerrainType.ROAD:
+				col = Color(0.44, 0.44, 0.44)
+			elif t == WorldManager.TerrainType.BRIDGE:
+				col = Color(0.64, 0.62, 0.56)
+			elif t == WorldManager.TerrainType.DIRT:
+				col = Color(0.44, 0.36, 0.24)
+			elif t == WorldManager.TerrainType.RAMP:
+				col = Color(0.60, 0.52, 0.38)
 			elif t == WorldManager.TerrainType.ORE:
-				col = Color(0.86, 0.66, 0.18)
+				col = Color(0.88, 0.68, 0.18)
+			if z > 0 and t != WorldManager.TerrainType.CLIFF:
+				col = col.lightened(float(z) * 0.10)
 			draw_rect(Rect2(float(x) * cw, float(y) * ch, cw + 0.5, ch + 0.5), col)
 
 	if buildings != null:
@@ -87,5 +96,25 @@ func _draw() -> void:
 			if str(u["faction"]) == Services.player_faction(self):
 				col_u = Color(0.55, 0.85, 1.0)
 			draw_circle(Vector2(pu.x * cw, pu.y * ch), 2.4, col_u)
+
+	if camera != null:
+		var vis: Rect2 = camera.get_visible_iso_rect()
+		var c0: Vector2 = world.iso_to_grid(vis.position)
+		var c1: Vector2 = world.iso_to_grid(Vector2(vis.end.x, vis.position.y))
+		var c2: Vector2 = world.iso_to_grid(vis.end)
+		var c3: Vector2 = world.iso_to_grid(Vector2(vis.position.x, vis.end.y))
+		var pts := PackedVector2Array([
+			Vector2(clampf(c0.x, 0.0, float(world.width)) * cw,
+				clampf(c0.y, 0.0, float(world.height)) * ch),
+			Vector2(clampf(c1.x, 0.0, float(world.width)) * cw,
+				clampf(c1.y, 0.0, float(world.height)) * ch),
+			Vector2(clampf(c2.x, 0.0, float(world.width)) * cw,
+				clampf(c2.y, 0.0, float(world.height)) * ch),
+			Vector2(clampf(c3.x, 0.0, float(world.width)) * cw,
+				clampf(c3.y, 0.0, float(world.height)) * ch),
+			Vector2(clampf(c0.x, 0.0, float(world.width)) * cw,
+				clampf(c0.y, 0.0, float(world.height)) * ch),
+		])
+		draw_polyline(pts, Color(0.95, 0.98, 1.0, 0.88), 1.4)
 
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.42, 0.48, 0.56), false, 1.5)

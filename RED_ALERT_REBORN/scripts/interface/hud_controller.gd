@@ -6,6 +6,8 @@ extends CanvasLayer
 
 signal restart_requested
 signal spawn_stress_requested
+signal map_cycle_requested
+signal grid_overlay_toggled
 
 const GameManagerScript = preload("res://scripts/core/game_manager.gd")
 
@@ -14,10 +16,14 @@ var units: UnitManager
 var buildings: BuildingManager
 var selection: SelectionManager
 var input_ctrl: MobileInputController
+var world: WorldManager
+var renderer: IsometricRenderer
 var minimap: MinimapView
 
 var _stats_label: Label
 var _sel_label: Label
+var _map_btn: Button
+var _grid_btn: Button
 var _hz_btn: Button
 var _mode_btn: Button
 var _speed_btn: Button
@@ -34,13 +40,16 @@ func setup(
 	p_selection: SelectionManager,
 	p_input_ctrl: MobileInputController,
 	p_world: WorldManager,
-	p_camera: CameraManager
+	p_camera: CameraManager,
+	p_renderer: IsometricRenderer = null
 ) -> void:
 	sim = p_sim
 	units = p_units
 	buildings = p_buildings
 	selection = p_selection
 	input_ctrl = p_input_ctrl
+	world = p_world
+	renderer = p_renderer
 	_build_ui(p_world, p_camera)
 
 
@@ -67,6 +76,14 @@ func _build_ui(world: WorldManager, camera: CameraManager) -> void:
 	_stats_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats_label.text = "Credits: 2500 | Power: +90 | FPS: 60"
 	top_hbox.add_child(_stats_label)
+
+	_map_btn = _make_btn("Map: Frontier")
+	_map_btn.pressed.connect(func() -> void: map_cycle_requested.emit())
+	top_hbox.add_child(_map_btn)
+
+	_grid_btn = _make_btn("Grid")
+	_grid_btn.pressed.connect(func() -> void: grid_overlay_toggled.emit())
+	top_hbox.add_child(_grid_btn)
 
 	_hz_btn = _make_btn("Sim: 30 Hz")
 	_hz_btn.pressed.connect(func() -> void:
@@ -193,8 +210,19 @@ func _process(_delta: float) -> void:
 	var spd_val: float = float(gm.get("game_speed"))
 	var cur_state: int = int(gm.get("state"))
 
+	var chunk_txt: String = ""
+	if renderer != null:
+		var rstats: Dictionary = renderer.get_render_stats()
+		chunk_txt = " | Chunks %d/%d" % [
+			int(rstats.get("visible_chunks", 0)),
+			int(rstats.get("total_chunks", 0)),
+		]
+		_grid_btn.text = "Grid*" if bool(rstats.get("grid_overlay", false)) else "Grid"
+	if world != null:
+		_map_btn.text = "Map: %s" % world.current_map_title.get_slice(" ", 0)
+
 	_stats_label.text = (
-		"Credits %d | Power %+d | Aegis %d vs Pact %d | FPS %d | Tick %.2f ms (avg %.2f)"
+		"Credits %d | Pwr %+d | %d vs %d | FPS %d | %.2f ms%s"
 		% [
 			credits_val,
 			net_pwr,
@@ -202,7 +230,7 @@ func _process(_delta: float) -> void:
 			e_units,
 			Engine.get_frames_per_second(),
 			sim.last_tick_ms,
-			sim.avg_tick_ms,
+			chunk_txt,
 		]
 	)
 	_hz_btn.text = "Sim: %d Hz" % hz_val

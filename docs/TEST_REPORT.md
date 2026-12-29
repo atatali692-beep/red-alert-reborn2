@@ -7,10 +7,13 @@
 
 | Check | Method | Result |
 | :--- | :--- | :--- |
-| JSON Data Catalog Integrity | `python3` JSON parse & cross-ref check (`factions`, `weapons`, `warheads`, `units`, `buildings`, `stage1_skirmish`) | **PASS** (5 JSON files, 0 broken references) |
-| GDScript Basic Static Sanity | `python3` bracket balance, `res://` existence, & Godot-3 syntax scan across `RED_ALERT_REBORN/` | **PASS** (19 `.gd` files, 0 errors) |
-| Web Dossier Build & Type Check | `compile_applet` + `lint_applet` | Verified before turn completion |
-| CI Workflow & `gdlint` Mirror Check | `python3` check on `.github/workflows/godot-android-ci.yml` + 19 `.gd` files | **PASS** (0 lines > 100 chars, canonical member order, no `tools` pkg, no `\|\| true`) |
+| Stage 1–2 Asset Manifest & Integrity | `python3 RED_ALERT_REBORN/tools/validate_assets.py` | **PASS** (exit `0`; 9 assets, 3.46 MB disk, 14.25 MB raw VRAM, ~1.78 MB est. ETC2/ASTC, `terrain_atlas.png` `512×512`) |
+| Stage 1–2 Atlas Baking Pipeline | `python3 RED_ALERT_REBORN/tools/bake_isometric_assets.py` | **PASS** (23.00 s; 8 RGBA PNG atlases + `atlases_meta.json` v1.2.0 + `assets_manifest.json`) |
+| Stage 2 3-Map Simulator & Collision Check | `python3 RED_ALERT_REBORN/tools/render_stage2_previews.py` | **PASS** (`frontier_crossing`: 17 steps/0 coll, `twin_canyons`: 30 steps/0 coll, `delta_bastion`: 36 steps/0 coll) |
+| JSON Data Catalog Integrity | `python3` JSON parse across `data/` & `assets/` | **PASS** (10 JSON files, 0 parse errors) |
+| GDScript Basic Static Sanity | `python3` bracket balance, `res://` existence, line len `<= 100`, bare autoload check | **PASS** (21 `.gd` files, 0 errors after wrapping 1 line in `run_stage2_tests.gd`) |
+| Web Dossier Build & Type Check | `compile_applet` + `lint_applet` | **PASS** (`vite build` + `tsc --noEmit`) |
+| CI Workflow & `gdlint` Mirror Check | `python3` check on `.github/workflows/godot-android-ci.yml` + 21 `.gd` files | **PASS** (SDK 36 / `36.1.0`; `validate_assets.py` not yet invoked in CI — **KI-012**) |
 
 ## 2. CI Run History & Fixes
 
@@ -40,10 +43,15 @@
   - **Fixes applied:**
     - Updated `.github/workflows/godot-android-ci.yml` to install and verify `platform-tools`, `platforms;android-36`, `build-tools;36.1.0`, and `cmdline-tools;latest` (plus `adb` and `apksigner`).
     - Updated `RED_ALERT_REBORN/export_presets.cfg` to clear `gradle_build/min_sdk=""` and `gradle_build/target_sdk=""` (using official Godot 4.8 template defaults: `minSdk 24` supporting Android 9+ / API 28+, `targetSdk 36`, `arm64-v8a` only).
-- **Pending External Action:** Push these two fixes to GitHub `main` to trigger the next Actions run.
+- **Historical Owner-Reported Stage 0 Baseline (`1eb2d630917ef1f30f9bb1d8c2f424aeacd0108f`, Run `52532609505`):**
+  - Reported by Project Owner as passing all 16 main CI steps (headless import, Stage 1 tests, and ARM64 debug APK ~26.19 MB). Not directly verifiable inside this container because `.git` and `gh` are absent.
 
-## 3. Verification Status
+## 3. Verification Status (Post-Stage 1 Art Vertical Slice)
 
-- Stage 1 automated GDScript test & tick benchmark (`res://tests/run_stage1_tests.gd`) — **PASS** on GitHub Actions (`52531942585`)
-- Android ARM64 debug APK export & artifact verification — **BLOCKED** (awaiting re-run after SDK 36 + preset fix; no APK produced yet)
-- Live gameplay verification & `20 / 30 / 60 Hz` real-device profiling — **BLOCKED**
+- Stage 1 asset manifest, license metadata, SHA-256 hashes & PNG headers (`validate_assets.py`) — **PASS** locally
+- Offline composite battlefield preview (`docs/preview_stage1_battlefield.png`) — **INSPECTED** (pipeline composite only, not live Godot render)
+- Stage 1 Godot 4.8 headless project import (with new `assets/sprites/*.png`) — **NOT YET VERIFIED**
+- Updated `res://tests/run_stage1_tests.gd` (with manifest + 8-atlas assertions) — **NOT YET VERIFIED**
+- Live in-engine Godot screenshots & profiler draw-call/VRAM capture — **NOT YET VERIFIED**
+- Post-Stage-1 Android ARM64 debug APK export & real-device `20 / 30 / 60 Hz` profiling — **NOT YET VERIFIED**
+

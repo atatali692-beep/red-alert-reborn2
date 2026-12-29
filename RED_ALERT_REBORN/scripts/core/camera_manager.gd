@@ -16,6 +16,20 @@ func _ready() -> void:
 	position_smoothing_enabled = false
 
 
+func set_bounds_from_world(iso_bounds: Rect2, margin_px: float = 180.0) -> void:
+	_min_bound = iso_bounds.position - Vector2(margin_px, margin_px)
+	_max_bound = iso_bounds.end + Vector2(margin_px, margin_px)
+	position = _clamp_pos(position)
+
+
+func get_visible_iso_rect() -> Rect2:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return Rect2(position - Vector2(640.0, 360.0), Vector2(1280.0, 720.0))
+	var half_sz: Vector2 = vp.get_visible_rect().size * 0.5 / zoom
+	return Rect2(position - half_sz, half_sz * 2.0)
+
+
 func focus_world_iso(iso_pos: Vector2) -> void:
 	position = _clamp_pos(iso_pos)
 

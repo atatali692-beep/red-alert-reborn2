@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0.0",
+  "map_id": "twin_canyons",
+  "title": "Twin Canyons",
+  "short_name": "Canyons",
+  "biome": "temperate",
+  "width": 40,
+  "height": 40,
+  "camera_focus": [11.0, 29.0],
+  "starting_credits": 3000,
+  "default_sim_hz": 30,
+  "player_faction": "aegis_alliance",
+  "enemy_faction": "iron_pact",
+  "features": [
+    { "op": "dirt_scatter", "seed": 23, "count": 12, "radius": 0 },
+    { "op": "ellipse", "cx": 10, "cy": 10, "rx": 5, "ry": 3, "terrain": "water", "elevation": 0 },
+    { "op": "ellipse", "cx": 30, "cy": 30, "rx": 5, "ry": 3, "terrain": "water", "elevation": 0 },
+    { "op": "rect", "x": 15, "y": 15, "w": 10, "h": 10, "terrain": "dirt", "elevation": 1 },
+    { "op": "rect", "x": 16, "y": 16, "w": 8, "h": 8, "terrain": "grass", "elevation": 1 },
+    { "op": "rect", "x": 11, "y": 17, "w": 3, "h": 6, "terrain": "cliff", "elevation": 2 },
+    { "op": "rect", "x": 26, "y": 17, "w": 3, "h": 6, "terrain": "cliff", "elevation": 2 },
+    { "op": "rect", "x": 14, "y": 18, "w": 1, "h": 4, "terrain": "ramp", "elevation": 1 },
+    { "op": "rect", "x": 25, "y": 18, "w": 1, "h": 4, "terrain": "ramp", "elevation": 1 },
+    { "op": "rect", "x": 18, "y": 14, "w": 4, "h": 1, "terrain": "ramp", "elevation": 1 },
+    { "op": "rect", "x": 18, "y": 25, "w": 4, "h": 1, "terrain": "ramp", "elevation": 1 },
+    { "op": "rect", "x": 8, "y": 10, "w": 4, "h": 1, "terrain": "bridge", "elevation": 0, "only_on": ["water"] },
+    { "op": "rect", "x": 28, "y": 30, "w": 4, "h": 1, "terrain": "bridge", "elevation": 0, "only_on": ["water"] },
+    { "op": "line", "points": [[8, 32], [32, 32], [32, 8], [8, 8], [8, 32]], "width": 1, "terrain": "road", "keep_bridge": true },
+    { "op": "line", "points": [[20, 32], [20, 8]], "width": 1, "terrain": "road", "keep_bridge": true },
+    { "op": "ore_field", "cx": 19, "cy": 19, "radius": 3, "richness": 1000 },
+    { "op": "ore_field", "cx": 7, "cy": 22, "radius": 3, "richness": 800 },
+    { "op": "ore_field", "cx": 33, "cy": 18, "radius": 3, "richness": 800 },
+    { "op": "ore_field", "cx": 16, "cy": 35, "radius": 3, "richness": 900 }
+  ],
+  "player_buildings": [
+    { "type": "aegis_command_hub", "cell": [5, 31] },
+    { "type": "aegis_power_core", "cell": [3, 35] },
+    { "type": "aegis_barracks", "cell": [10, 33] }
+  ],
+  "player_units": [
+    { "type": "aegis_vanguard", "cell": [12, 28] },
+    { "type": "aegis_vanguard", "cell": [14, 29] },
+    { "type": "aegis_striker", "cell": [11, 27] },
+    { "type": "aegis_striker", "cell": [13, 27] },
+    { "type": "aegis_striker", "cell": [15, 28] },
+    { "type": "aegis_harvester", "cell": [15, 33] }
+  ],
+  "enemy_buildings": [
+    { "type": "iron_outpost_hq", "cell": [31, 6] },
+    { "type": "iron_depot", "cell": [28, 10] }
+  ],
+  "enemy_units": [
+    { "type": "iron_brawler", "cell": [27, 13] },
+    { "type": "iron_brawler", "cell": [30, 12] },
+    { "type": "iron_conscript", "cell": [25, 14] },
+    { "type": "iron_conscript", "cell": [26, 15] },
+    { "type": "iron_conscript", "cell": [29, 14] }
+  ]
+}

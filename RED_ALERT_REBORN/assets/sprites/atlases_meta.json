@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "projection": "2:1 dimetric",
   "tile_width": 128,
   "tile_height": 64,
@@ -7,7 +7,7 @@
     "file": "res://assets/sprites/terrain_atlas.png",
     "size": [
       512,
-      256
+      512
     ],
     "tile_size": [
       128,
@@ -83,6 +83,102 @@
       "cliff_rock": [
         384,
         128,
+        128,
+        64
+      ],
+      "shore_ne": [
+        0,
+        256,
+        128,
+        64
+      ],
+      "shore_se": [
+        128,
+        256,
+        128,
+        64
+      ],
+      "shore_sw": [
+        256,
+        256,
+        128,
+        64
+      ],
+      "shore_nw": [
+        384,
+        256,
+        128,
+        64
+      ],
+      "road_curve_ne_se": [
+        0,
+        320,
+        128,
+        64
+      ],
+      "road_curve_se_sw": [
+        128,
+        320,
+        128,
+        64
+      ],
+      "road_curve_sw_nw": [
+        256,
+        320,
+        128,
+        64
+      ],
+      "road_curve_nw_ne": [
+        384,
+        320,
+        128,
+        64
+      ],
+      "bridge_nw_se": [
+        0,
+        384,
+        128,
+        64
+      ],
+      "bridge_ne_sw": [
+        128,
+        384,
+        128,
+        64
+      ],
+      "dirt_patch_a": [
+        256,
+        384,
+        128,
+        64
+      ],
+      "dirt_patch_b": [
+        384,
+        384,
+        128,
+        64
+      ],
+      "ramp_nw_se": [
+        0,
+        448,
+        128,
+        64
+      ],
+      "ramp_ne_sw": [
+        128,
+        448,
+        128,
+        64
+      ],
+      "build_grid_ok": [
+        256,
+        448,
+        128,
+        64
+      ],
+      "build_grid_bad": [
+        384,
+        448,
         128,
         64
       ],

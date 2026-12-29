@@ -20,6 +20,9 @@ var input_ctrl: MobileInputController
 var hud: HudController
 
 
+var _map_index: int = 0
+
+
 func _ready() -> void:
 	world = WorldManager.new()
 	world.name = "WorldManager"
@@ -83,39 +86,62 @@ func _ready() -> void:
 
 	units.unit_destroyed.connect(_on_unit_destroyed)
 	buildings.building_destroyed.connect(_on_building_destroyed)
-	hud.restart_requested.connect(_start_stage1_mission)
+	hud.restart_requested.connect(_start_active_map)
 	hud.spawn_stress_requested.connect(_spawn_benchmark_wave)
+	hud.map_cycle_requested.connect(_cycle_map)
+	hud.grid_overlay_toggled.connect(_on_toggle_grid_overlay)
 
 	renderer.setup(world, units, buildings, projectiles, effects, selection)
 	sim.setup(world, units, buildings, projectiles, effects, combat, ai)
 	selection.setup(units, buildings, world, effects)
 	input_ctrl.setup(camera, selection)
-	hud.setup(sim, units, buildings, selection, input_ctrl, world, camera)
+	hud.setup(sim, units, buildings, selection, input_ctrl, world, camera, renderer)
 
-	_start_stage1_mission()
+	_start_active_map()
 
 
 func _process(delta: float) -> void:
 	sim.advance(delta)
 
 
-func _start_stage1_mission() -> void:
+func _cycle_map() -> void:
+	var reg: Node = Services.data_registry(self)
+	if reg == null:
+		return
+	var catalog: Array = reg.call("get_map_catalog")
+	if catalog.is_empty():
+		return
+	_map_index = (_map_index + 1) % catalog.size()
+	_start_active_map()
+
+
+func _on_toggle_grid_overlay() -> void:
+	renderer.toggle_grid_overlay()
+
+
+func _start_active_map() -> void:
 	var reg: Node = Services.data_registry(self)
 	var gm: Node = Services.game_manager(self)
 	if reg == null or gm == null:
 		push_error("Missing DataRegistry or GameManager autoload.")
 		return
-	var mission: Dictionary = reg.call("load_mission", "res://data/missions/stage1_skirmish.json")
-	if mission.is_empty():
-		push_error("Failed to load Stage 1 mission JSON.")
+	var catalog: Array = reg.call("get_map_catalog")
+	var map_data: Dictionary = {}
+	if not catalog.is_empty():
+		var entry: Dictionary = catalog[_map_index % catalog.size()]
+		map_data = reg.call("load_map", str(entry["path"]))
+	if map_data.is_empty():
+		map_data = reg.call("load_mission", "res://data/missions/stage1_skirmish.json")
+	if map_data.is_empty():
+		push_error("Failed to load active map JSON.")
 		return
 
-	var player_f: String = str(mission.get("player_faction", "aegis_alliance"))
-	var enemy_f: String = str(mission.get("enemy_faction", "iron_pact"))
+	var player_f: String = str(map_data.get("player_faction", "aegis_alliance"))
+	var enemy_f: String = str(map_data.get("enemy_faction", "iron_pact"))
 	gm.set("player_faction", player_f)
 	gm.set("enemy_faction", enemy_f)
-	gm.set("credits", int(mission.get("starting_credits", 2500)))
-	gm.call("set_sim_hz", int(mission.get("default_sim_hz", 30)))
+	gm.set("credits", int(map_data.get("starting_credits", 2500)))
+	gm.call("set_sim_hz", int(map_data.get("default_sim_hz", 30)))
 	gm.call("set_state", GameManagerScript.GameState.ACTIVE)
 
 	units.set_dependencies(reg, gm)
@@ -124,39 +150,48 @@ func _start_stage1_mission() -> void:
 	buildings.clear()
 	projectiles.clear()
 	effects.clear()
-	world.build_stage1_map(int(mission.get("map_width", 32)), int(mission.get("map_height", 32)))
+	if not map_data.has("features"):
+		world.build_stage1_map(
+			int(map_data.get("map_width", 32)),
+			int(map_data.get("map_height", 32))
+		)
+	else:
+		world.load_map_data(map_data)
+	camera.set_bounds_from_world(world.get_world_iso_bounds())
 	ai.setup(world, units, buildings)
 
-	for pb in mission.get("player_buildings", []):
+	for pb in map_data.get("player_buildings", []):
 		var pc: Array = pb["cell"]
 		buildings.spawn_building(str(pb["type"]), Vector2i(int(pc[0]), int(pc[1])), world, player_f)
 
-	for pu in mission.get("player_units", []):
+	for pu in map_data.get("player_units", []):
 		var uc: Array = pu["cell"]
-		units.spawn_unit(str(pu["type"]), Vector2i(int(uc[0]), int(uc[1])), player_f)
+		var p_cell: Vector2i = world.find_nearest_walkable(Vector2i(int(uc[0]), int(uc[1])))
+		units.spawn_unit(str(pu["type"]), p_cell, player_f)
 
-	for eb in mission.get("enemy_buildings", []):
+	for eb in map_data.get("enemy_buildings", []):
 		var ec: Array = eb["cell"]
 		buildings.spawn_building(str(eb["type"]), Vector2i(int(ec[0]), int(ec[1])), world, enemy_f)
 
-	for eu in mission.get("enemy_units", []):
+	for eu in map_data.get("enemy_units", []):
 		var euc: Array = eu["cell"]
-		units.spawn_unit(str(eu["type"]), Vector2i(int(euc[0]), int(euc[1])), enemy_f)
+		var e_cell: Vector2i = world.find_nearest_walkable(Vector2i(int(euc[0]), int(euc[1])))
+		units.spawn_unit(str(eu["type"]), e_cell, enemy_f)
 
-	# Focus camera between player Aegis base and front-line tanks
-	camera.focus_world_iso(world.grid_to_iso(Vector2(11.0, 20.0)))
+	camera.focus_world_iso(world.grid_to_iso(world.camera_focus_cell))
 	sim.reset_benchmark()
 
 
 func _spawn_benchmark_wave() -> void:
-	# Spawns 5 Aegis and 5 Iron Pact units near central bridges to benchmark 20/30/60 Hz
 	var player_f: String = Services.player_faction(self)
 	var enemy_f: String = Services.enemy_faction(self)
+	var mid_x: int = int(world.width * 0.5)
+	var mid_y: int = int(world.height * 0.5)
 	for i in range(5):
-		var pcell: Vector2i = world.find_nearest_walkable(Vector2i(11 + i, 19))
+		var pcell: Vector2i = world.find_nearest_walkable(Vector2i(mid_x - 5 + i, mid_y + 4))
 		var ptype: String = "aegis_vanguard" if i < 2 else "aegis_striker"
 		units.spawn_unit(ptype, pcell, player_f)
-		var ecell: Vector2i = world.find_nearest_walkable(Vector2i(18 + i, 12))
+		var ecell: Vector2i = world.find_nearest_walkable(Vector2i(mid_x + 2 + i, mid_y - 4))
 		var etype: String = "iron_brawler" if i < 2 else "iron_conscript"
 		units.spawn_unit(etype, ecell, enemy_f)
 

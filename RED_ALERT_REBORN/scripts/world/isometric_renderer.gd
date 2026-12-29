@@ -15,6 +15,8 @@ var projectiles: ProjectileManager
 var effects: EffectManager
 var selection: SelectionManager
 
+var show_grid_overlay: bool = false
+
 var _time: float = 0.0
 var _draw_items: Array[Dictionary] = []
 var _meta: Dictionary = {}
@@ -28,6 +30,8 @@ var _tex_harvester: Texture2D
 var _tex_infantry: Texture2D
 var _assets_ready: bool = false
 var _last_visible_tiles: int = 0
+var _last_visible_chunks: int = 0
+var _last_total_chunks: int = 0
 var _last_drawn_entities: int = 0
 
 
@@ -57,11 +61,25 @@ func are_assets_ready() -> bool:
 	return _assets_ready
 
 
+func set_grid_overlay(enabled: bool) -> void:
+	show_grid_overlay = enabled
+	queue_redraw()
+
+
+func toggle_grid_overlay() -> bool:
+	show_grid_overlay = not show_grid_overlay
+	queue_redraw()
+	return show_grid_overlay
+
+
 func get_render_stats() -> Dictionary:
 	return {
 		"assets_ready": _assets_ready,
 		"visible_tiles": _last_visible_tiles,
+		"visible_chunks": _last_visible_chunks,
+		"total_chunks": _last_total_chunks,
 		"drawn_entities": _last_drawn_entities,
+		"grid_overlay": show_grid_overlay,
 	}
 
 
@@ -95,7 +113,7 @@ func _load_sprite_atlases() -> void:
 		and not _meta.is_empty()
 	)
 	if not _assets_ready:
-		push_warning("IsometricRenderer: one or more Stage 1 sprite atlases failed to load.")
+		push_warning("IsometricRenderer: one or more Stage 1/2 sprite atlases failed to load.")
 
 
 func _process(delta: float) -> void:
@@ -133,80 +151,190 @@ func _draw_terrain(cull_rect: Rect2) -> void:
 	var hh: float = WorldManager.TILE_HEIGHT * 0.5
 	var tiles_meta: Dictionary = _meta.get("terrain", {}).get("tiles", {})
 	var water_flip: bool = int(floor(_time * 1.4)) % 2 == 1
-	var visible_count: int = 0
+	var visible_tiles: int = 0
+	var visible_chunks: int = 0
+	var total_chunks: int = world.get_total_chunks()
 
 	var r_grass_a: Rect2 = _rect_from_arr(tiles_meta.get("grass_a", [0, 0, 128, 64]))
 	var r_grass_b: Rect2 = _rect_from_arr(tiles_meta.get("grass_b", [128, 0, 128, 64]))
 	var r_grass_w: Rect2 = _rect_from_arr(tiles_meta.get("grass_wild", [256, 0, 128, 64]))
+	var r_dirt_e: Rect2 = _rect_from_arr(tiles_meta.get("dirt_edge", [384, 0, 128, 64]))
+	var r_dirt_a: Rect2 = _rect_from_arr(tiles_meta.get("dirt_patch_a", [256, 384, 128, 64]))
+	var r_dirt_b: Rect2 = _rect_from_arr(tiles_meta.get("dirt_patch_b", [384, 384, 128, 64]))
 	var r_road_ne: Rect2 = _rect_from_arr(tiles_meta.get("road_ne_sw", [0, 64, 128, 64]))
 	var r_road_nw: Rect2 = _rect_from_arr(tiles_meta.get("road_nw_se", [128, 64, 128, 64]))
 	var r_road_x: Rect2 = _rect_from_arr(tiles_meta.get("road_cross", [256, 64, 128, 64]))
+	var r_rc_ne_se: Rect2 = _rect_from_arr(tiles_meta.get("road_curve_ne_se", [0, 320, 128, 64]))
+	var r_rc_se_sw: Rect2 = _rect_from_arr(
+		tiles_meta.get("road_curve_se_sw", [128, 320, 128, 64])
+	)
+	var r_rc_sw_nw: Rect2 = _rect_from_arr(
+		tiles_meta.get("road_curve_sw_nw", [256, 320, 128, 64])
+	)
+	var r_rc_nw_ne: Rect2 = _rect_from_arr(
+		tiles_meta.get("road_curve_nw_ne", [384, 320, 128, 64])
+	)
 	var r_ore_g: Rect2 = _rect_from_arr(tiles_meta.get("ore_ground", [384, 64, 128, 64]))
 	var r_water_a: Rect2 = _rect_from_arr(tiles_meta.get("water_a", [0, 128, 128, 64]))
 	var r_water_b: Rect2 = _rect_from_arr(tiles_meta.get("water_b", [128, 128, 128, 64]))
-	var r_bridge: Rect2 = _rect_from_arr(tiles_meta.get("bridge_deck", [256, 128, 128, 64]))
+	var r_bridge_x: Rect2 = _rect_from_arr(tiles_meta.get("bridge_nw_se", [0, 384, 128, 64]))
+	var r_bridge_y: Rect2 = _rect_from_arr(tiles_meta.get("bridge_ne_sw", [128, 384, 128, 64]))
 	var r_cliff: Rect2 = _rect_from_arr(tiles_meta.get("cliff_rock", [384, 128, 128, 64]))
 	var r_cliff_l: Rect2 = _rect_from_arr(tiles_meta.get("cliff_wall_l", [0, 192, 128, 64]))
 	var r_cliff_r: Rect2 = _rect_from_arr(tiles_meta.get("cliff_wall_r", [128, 192, 128, 64]))
+	var r_shore_ne: Rect2 = _rect_from_arr(tiles_meta.get("shore_ne", [0, 256, 128, 64]))
+	var r_shore_se: Rect2 = _rect_from_arr(tiles_meta.get("shore_se", [128, 256, 128, 64]))
+	var r_shore_sw: Rect2 = _rect_from_arr(tiles_meta.get("shore_sw", [256, 256, 128, 64]))
+	var r_shore_nw: Rect2 = _rect_from_arr(tiles_meta.get("shore_nw", [384, 256, 128, 64]))
+	var r_ramp_x: Rect2 = _rect_from_arr(tiles_meta.get("ramp_nw_se", [0, 448, 128, 64]))
+	var r_ramp_y: Rect2 = _rect_from_arr(tiles_meta.get("ramp_ne_sw", [128, 448, 128, 64]))
+	var r_grid_ok: Rect2 = _rect_from_arr(tiles_meta.get("build_grid_ok", [256, 448, 128, 64]))
+	var r_grid_bad: Rect2 = _rect_from_arr(tiles_meta.get("build_grid_bad", [384, 448, 128, 64]))
 
-	for y in range(world.height):
-		for x in range(world.width):
-			var z: int = world.get_elevation(x, y)
-			var center: Vector2 = world.grid_to_iso(Vector2(float(x), float(y)), float(z))
-			if not cull_rect.has_point(center):
+	world.consume_dirty_chunks()
+	var cs: int = WorldManager.CHUNK_SIZE
+
+	for ch_y in range(world.chunks_y):
+		for ch_x in range(world.chunks_x):
+			var c_rect: Rect2 = world.get_chunk_bounds(ch_x, ch_y)
+			if not cull_rect.intersects(c_rect):
 				continue
-			visible_count += 1
-			var t: int = world.get_terrain(x, y)
+			visible_chunks += 1
+			var x0: int = ch_x * cs
+			var y0: int = ch_y * cs
+			var x1: int = mini(world.width, x0 + cs)
+			var y1: int = mini(world.height, y0 + cs)
 
-			if z > 0:
-				var drop: float = float(z) * WorldManager.ELEVATION_STEP_PX
-				var left_dst := Rect2(center.x - hw, center.y, hw, hh + drop)
-				var right_dst := Rect2(center.x, center.y, hw, hh + drop)
-				draw_texture_rect_region(_tex_terrain, left_dst, r_cliff_l)
-				draw_texture_rect_region(_tex_terrain, right_dst, r_cliff_r)
+			for y in range(y0, y1):
+				for x in range(x0, x1):
+					var z: int = world.get_elevation(x, y)
+					var center: Vector2 = world.grid_to_iso(
+						Vector2(float(x), float(y)), float(z)
+					)
+					if not cull_rect.has_point(center):
+						continue
+					visible_tiles += 1
+					var t: int = world.get_terrain(x, y)
+					var vseed: int = world.get_variant_seed(x, y)
 
-			var src_r: Rect2 = r_grass_a
-			if t == WorldManager.TerrainType.GRASS:
-				var h: int = (x * 3 + y * 5) % 4
-				if h == 0:
-					src_r = r_grass_a
-				elif h == 1:
-					src_r = r_grass_w
-				else:
-					src_r = r_grass_b
-			elif t == WorldManager.TerrainType.ROAD:
-				var n_road: bool = world.get_terrain(x, y - 1) == WorldManager.TerrainType.ROAD
-				var s_road: bool = world.get_terrain(x, y + 1) == WorldManager.TerrainType.ROAD
-				var w_road: bool = world.get_terrain(x - 1, y) == WorldManager.TerrainType.ROAD
-				var e_road: bool = world.get_terrain(x + 1, y) == WorldManager.TerrainType.ROAD
-				if (n_road or s_road) and (w_road or e_road):
-					src_r = r_road_x
-				elif n_road or s_road:
-					src_r = r_road_nw
-				elif w_road or e_road:
-					src_r = r_road_ne
-				else:
-					src_r = r_road_x
-			elif t == WorldManager.TerrainType.WATER:
-				var phase: bool = ((x + y) % 2 == 0) != water_flip
-				src_r = r_water_a if phase else r_water_b
-			elif t == WorldManager.TerrainType.BRIDGE:
-				src_r = r_bridge
-			elif t == WorldManager.TerrainType.CLIFF:
-				src_r = r_cliff
-			else:
-				src_r = r_ore_g
+					# Exposed-only vertical cliff rock skirts (saves overdraw & keeps flat tops crisp)
+					if z > 0:
+						var cmask: int = world.get_cliff_edge_mask(x, y)
+						var drop: float = float(z) * WorldManager.ELEVATION_STEP_PX
+						if (cmask & WorldManager.DIR_SW) != 0:
+							var left_dst := Rect2(center.x - hw, center.y, hw, hh + drop)
+							draw_texture_rect_region(_tex_terrain, left_dst, r_cliff_l)
+						if (cmask & WorldManager.DIR_SE) != 0:
+							var right_dst := Rect2(center.x, center.y, hw, hh + drop)
+							draw_texture_rect_region(_tex_terrain, right_dst, r_cliff_r)
 
-			var dst := Rect2(center.x - hw, center.y - hh, hw * 2.0, hh * 2.0)
-			draw_texture_rect_region(_tex_terrain, dst, src_r)
+					var src_r: Rect2 = r_grass_a
+					if t == WorldManager.TerrainType.GRASS:
+						var gv: int = vseed % 5
+						if gv == 0:
+							src_r = r_grass_w
+						elif gv <= 2:
+							src_r = r_grass_b
+						else:
+							src_r = r_grass_a
+					elif t == WorldManager.TerrainType.DIRT:
+						var dv: int = vseed % 3
+						if dv == 0:
+							src_r = r_dirt_e
+						elif dv == 1:
+							src_r = r_dirt_a
+						else:
+							src_r = r_dirt_b
+					elif t == WorldManager.TerrainType.ROAD:
+						src_r = _pick_road_rect(
+							world.get_road_mask(x, y),
+							r_road_ne,
+							r_road_nw,
+							r_road_x,
+							r_rc_ne_se,
+							r_rc_se_sw,
+							r_rc_sw_nw,
+							r_rc_nw_ne
+						)
+					elif t == WorldManager.TerrainType.WATER:
+						var phase: bool = ((x + y) % 2 == 0) != water_flip
+						src_r = r_water_a if phase else r_water_b
+					elif t == WorldManager.TerrainType.BRIDGE:
+						var bm: int = world.get_road_mask(x, y)
+						var ns_axis: bool = (bm & (WorldManager.DIR_NE | WorldManager.DIR_SW)) != 0
+						var ew_axis: bool = (bm & (WorldManager.DIR_NW | WorldManager.DIR_SE)) != 0
+						src_r = r_bridge_y if (ns_axis and not ew_axis) else r_bridge_x
+					elif t == WorldManager.TerrainType.CLIFF:
+						src_r = r_cliff
+					elif t == WorldManager.TerrainType.RAMP:
+						var near_ns: bool = (
+							world.get_elevation(x, y - 1) != z
+							or world.get_elevation(x, y + 1) != z
+						)
+						src_r = r_ramp_y if near_ns else r_ramp_x
+					else:
+						src_r = r_ore_g
 
-			if t == WorldManager.TerrainType.ORE:
-				var stage_idx: int = (x * 3 + y * 5) % 4
-				var ore_src := Rect2(float(stage_idx * 128), 0.0, 128.0, 128.0)
-				var ore_dst := Rect2(center.x - 48.0, center.y - 72.0, 96.0, 96.0)
-				draw_texture_rect_region(_tex_ore, ore_dst, ore_src)
+					var dst := Rect2(center.x - hw, center.y - hh, hw * 2.0, hh * 2.0)
+					draw_texture_rect_region(_tex_terrain, dst, src_r)
 
-	_last_visible_tiles = visible_count
+					# Directional sandy bank & foam shorelines on water cells touching land
+					if t == WorldManager.TerrainType.WATER:
+						var smask: int = world.get_shore_mask(x, y)
+						if (smask & WorldManager.DIR_NE) != 0:
+							draw_texture_rect_region(_tex_terrain, dst, r_shore_ne)
+						if (smask & WorldManager.DIR_SE) != 0:
+							draw_texture_rect_region(_tex_terrain, dst, r_shore_se)
+						if (smask & WorldManager.DIR_SW) != 0:
+							draw_texture_rect_region(_tex_terrain, dst, r_shore_sw)
+						if (smask & WorldManager.DIR_NW) != 0:
+							draw_texture_rect_region(_tex_terrain, dst, r_shore_nw)
+					elif t == WorldManager.TerrainType.ORE:
+						var amt: int = world.get_ore_amount(x, y)
+						var stage_idx: int = clampi(int(floor(float(amt) / 260.0)), 0, 3)
+						var ore_src := Rect2(float(stage_idx * 128), 0.0, 128.0, 128.0)
+						var ore_dst := Rect2(center.x - 48.0, center.y - 72.0, 96.0, 96.0)
+						draw_texture_rect_region(_tex_ore, ore_dst, ore_src)
+
+					if show_grid_overlay:
+						var g_rect: Rect2 = r_grid_ok if world.is_cell_buildable(x, y) else r_grid_bad
+						draw_texture_rect_region(_tex_terrain, dst, g_rect)
+
+	_last_visible_tiles = visible_tiles
+	_last_visible_chunks = visible_chunks
+	_last_total_chunks = total_chunks
+
+
+func _pick_road_rect(
+	rmask: int,
+	r_x: Rect2,
+	r_y: Rect2,
+	r_cross: Rect2,
+	rc_ne_se: Rect2,
+	rc_se_sw: Rect2,
+	rc_sw_nw: Rect2,
+	rc_nw_ne: Rect2
+) -> Rect2:
+	var has_ne: bool = (rmask & WorldManager.DIR_NE) != 0
+	var has_se: bool = (rmask & WorldManager.DIR_SE) != 0
+	var has_sw: bool = (rmask & WorldManager.DIR_SW) != 0
+	var has_nw: bool = (rmask & WorldManager.DIR_NW) != 0
+	var count: int = int(has_ne) + int(has_se) + int(has_sw) + int(has_nw)
+	if count >= 3:
+		return r_cross
+	if has_ne and has_se:
+		return rc_ne_se
+	if has_se and has_sw:
+		return rc_se_sw
+	if has_sw and has_nw:
+		return rc_sw_nw
+	if has_nw and has_ne:
+		return rc_nw_ne
+	if has_ne or has_sw:
+		return r_y
+	if has_nw or has_se:
+		return r_x
+	return r_cross
 
 
 func _draw_craters(cull_rect: Rect2) -> void:

@@ -36,7 +36,7 @@ func handle_tap(world_iso_pos: Vector2, is_double_tap: bool, camera: Camera2D) -
 	# Contextual Attack-Move command if armed
 	if attack_move_armed and not selected_ids.is_empty():
 		attack_move_armed = false
-		var grid_dest: Vector2 = world.iso_to_grid(world_iso_pos)
+		var grid_dest: Vector2 = world.iso_to_grid_accurate(world_iso_pos)
 		units.issue_group_move(selected_ids, grid_dest, world, true)
 		effects.spawn_command_ring(grid_dest, true)
 		return
@@ -79,7 +79,7 @@ func handle_tap(world_iso_pos: Vector2, is_double_tap: bool, camera: Camera2D) -
 
 	# Tap empty ground with units selected -> move order
 	if not selected_ids.is_empty():
-		var dest: Vector2 = world.iso_to_grid(world_iso_pos)
+		var dest: Vector2 = world.iso_to_grid_accurate(world_iso_pos)
 		dest = Vector2(
 			clampf(dest.x, 0.5, float(world.width) - 1.5),
 			clampf(dest.y, 0.5, float(world.height) - 1.5)

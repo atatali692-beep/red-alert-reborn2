@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0.0",
+  "map_id": "delta_bastion",
+  "title": "Delta Bastion",
+  "short_name": "Delta",
+  "biome": "temperate",
+  "width": 48,
+  "height": 48,
+  "camera_focus": [16.0, 32.0],
+  "starting_credits": 3500,
+  "default_sim_hz": 30,
+  "player_faction": "aegis_alliance",
+  "enemy_faction": "iron_pact",
+  "features": [
+    { "op": "dirt_scatter", "seed": 41, "count": 14, "radius": 0 },
+    { "op": "diag_band", "axis": "x-y", "min": -2, "max": 1, "terrain": "water", "elevation": 0 },
+    { "op": "diag_band", "axis": "x-y", "min": -3, "max": -3, "terrain": "dirt", "elevation": 0, "only_on": ["grass"] },
+    { "op": "diag_band", "axis": "x-y", "min": 2, "max": 2, "terrain": "dirt", "elevation": 0, "only_on": ["grass"] },
+    { "op": "rect", "x": 8, "y": 11, "w": 6, "h": 1, "terrain": "bridge", "elevation": 0, "only_on": ["water"] },
+    { "op": "rect", "x": 20, "y": 24, "w": 7, "h": 1, "terrain": "bridge", "elevation": 0, "only_on": ["water"] },
+    { "op": "rect", "x": 33, "y": 36, "w": 6, "h": 1, "terrain": "bridge", "elevation": 0, "only_on": ["water"] },
+    { "op": "rect", "x": 15, "y": 3, "w": 6, "h": 6, "terrain": "cliff", "elevation": 2 },
+    { "op": "rect", "x": 28, "y": 39, "w": 6, "h": 6, "terrain": "cliff", "elevation": 2 },
+    { "op": "rect", "x": 21, "y": 5, "w": 2, "h": 2, "terrain": "ramp", "elevation": 1 },
+    { "op": "rect", "x": 26, "y": 41, "w": 2, "h": 2, "terrain": "ramp", "elevation": 1 },
+    { "op": "line", "points": [[9, 36], [36, 36], [36, 11], [9, 11], [9, 36]], "width": 1, "terrain": "road", "keep_bridge": true },
+    { "op": "line", "points": [[9, 24], [36, 24]], "width": 1, "terrain": "road", "keep_bridge": true },
+    { "op": "ore_field", "cx": 6, "cy": 28, "radius": 3, "richness": 850 },
+    { "op": "ore_field", "cx": 18, "cy": 41, "radius": 3, "richness": 900 },
+    { "op": "ore_field", "cx": 20, "cy": 16, "radius": 3, "richness": 1000 },
+    { "op": "ore_field", "cx": 30, "cy": 31, "radius": 3, "richness": 1000 },
+    { "op": "ore_field", "cx": 41, "cy": 18, "radius": 3, "richness": 850 }
+  ],
+  "player_buildings": [
+    { "type": "aegis_command_hub", "cell": [6, 37] },
+    { "type": "aegis_power_core", "cell": [4, 42] },
+    { "type": "aegis_barracks", "cell": [12, 39] }
+  ],
+  "player_units": [
+    { "type": "aegis_vanguard", "cell": [15, 35] },
+    { "type": "aegis_vanguard", "cell": [17, 36] },
+    { "type": "aegis_striker", "cell": [14, 34] },
+    { "type": "aegis_striker", "cell": [16, 34] },
+    { "type": "aegis_striker", "cell": [18, 35] },
+    { "type": "aegis_harvester", "cell": [16, 40] }
+  ],
+  "enemy_buildings": [
+    { "type": "iron_outpost_hq", "cell": [38, 6] },
+    { "type": "iron_depot", "cell": [34, 11] }
+  ],
+  "enemy_units": [
+    { "type": "iron_brawler", "cell": [32, 16] },
+    { "type": "iron_brawler", "cell": [35, 15] },
+    { "type": "iron_conscript", "cell": [30, 17] },
+    { "type": "iron_conscript", "cell": [31, 18] },
+    { "type": "iron_conscript", "cell": [34, 17] }
+  ]
+}

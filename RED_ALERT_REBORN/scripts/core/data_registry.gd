@@ -2,6 +2,24 @@ extends Node
 ## Centralized data-driven registry loading JSON definitions for factions, units,
 ## buildings, weapons, warheads, and missions. Zero hardcoded stats in simulation code.
 
+const MAP_CATALOG: Array[Dictionary] = [
+	{
+		"id": "frontier_crossing",
+		"short_name": "Frontier",
+		"path": "res://data/maps/frontier_crossing.json",
+	},
+	{
+		"id": "twin_canyons",
+		"short_name": "Canyons",
+		"path": "res://data/maps/twin_canyons.json",
+	},
+	{
+		"id": "delta_bastion",
+		"short_name": "Delta",
+		"path": "res://data/maps/delta_bastion.json",
+	},
+]
+
 var factions: Dictionary = {}
 var warheads: Dictionary = {}
 var weapons: Dictionary = {}
@@ -38,6 +56,19 @@ func load_all() -> bool:
 
 func load_mission(path: String) -> Dictionary:
 	return _load_json(path)
+
+
+func get_map_catalog() -> Array[Dictionary]:
+	return MAP_CATALOG
+
+
+func load_map(path_or_id: String) -> Dictionary:
+	if path_or_id.begins_with("res://"):
+		return _load_json(path_or_id)
+	for entry in MAP_CATALOG:
+		if str(entry["id"]) == path_or_id:
+			return _load_json(str(entry["path"]))
+	return {}
 
 
 func get_faction(faction_id: String) -> Dictionary:
