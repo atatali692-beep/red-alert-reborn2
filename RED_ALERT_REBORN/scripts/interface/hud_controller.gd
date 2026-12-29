@@ -8,6 +8,7 @@ signal restart_requested
 signal spawn_stress_requested
 signal map_cycle_requested
 signal grid_overlay_toggled
+signal fog_toggled
 
 const GameManagerScript = preload("res://scripts/core/game_manager.gd")
 
@@ -19,18 +20,50 @@ var input_ctrl: MobileInputController
 var world: WorldManager
 var renderer: IsometricRenderer
 var minimap: MinimapView
+var resources: ResourceManager
+var production: ProductionManager
 
+var camera_ref: CameraManager
 var _stats_label: Label
 var _sel_label: Label
 var _map_btn: Button
 var _grid_btn: Button
+var _fog_btn: Button
+var _build_toggle_btn: Button
+var fog_ref: FogManager
 var _hz_btn: Button
 var _mode_btn: Button
 var _speed_btn: Button
 var _pause_btn: Button
 var _atk_move_btn: Button
+var _queue_btn: Button
+var _grp_set_btn: Button
+var _repair_btn: Button
+var _sell_btn: Button
+var _grp_btns: Array[Button] = []
+var _sidebar_panel: PanelContainer
+var _sidebar_open: bool = true
+var _active_tab: String = "building"
+var _tab_btns: Dictionary = {}
+var _prod_list: VBoxContainer
+var _prod_status_lbl: Label
+var _prod_cancel_btn: Button
+var _prod_item_btns: Array[Dictionary] = []
+var _last_built_tab: String = ""
 var _outcome_panel: PanelContainer
 var _outcome_label: Label
+
+
+func set_economy(p_resources: ResourceManager, p_production: ProductionManager) -> void:
+	resources = p_resources
+	production = p_production
+	_rebuild_production_items()
+
+
+func set_fog(p_fog: FogManager) -> void:
+	fog_ref = p_fog
+	if minimap != null:
+		minimap.set_fog(p_fog)
 
 
 func setup(
@@ -49,6 +82,7 @@ func setup(
 	selection = p_selection
 	input_ctrl = p_input_ctrl
 	world = p_world
+	camera_ref = p_camera
 	renderer = p_renderer
 	_build_ui(p_world, p_camera)
 
@@ -84,6 +118,17 @@ func _build_ui(world: WorldManager, camera: CameraManager) -> void:
 	_grid_btn = _make_btn("Grid")
 	_grid_btn.pressed.connect(func() -> void: grid_overlay_toggled.emit())
 	top_hbox.add_child(_grid_btn)
+
+	_fog_btn = _make_btn("Fog*")
+	_fog_btn.pressed.connect(func() -> void: fog_toggled.emit())
+	top_hbox.add_child(_fog_btn)
+
+	_build_toggle_btn = _make_btn("Build")
+	_build_toggle_btn.pressed.connect(func() -> void:
+		_sidebar_open = not _sidebar_open
+		_sidebar_panel.visible = _sidebar_open
+	)
+	top_hbox.add_child(_build_toggle_btn)
 
 	_hz_btn = _make_btn("Sim: 30 Hz")
 	_hz_btn.pressed.connect(func() -> void:
@@ -121,21 +166,113 @@ func _build_ui(world: WorldManager, camera: CameraManager) -> void:
 	minimap.setup(world, units, buildings, camera)
 	root.add_child(minimap)
 
-	# Bottom-right command bar (Android touch target >= 44px)
-	var cmd_bar := HBoxContainer.new()
-	cmd_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	cmd_bar.offset_left = -560
-	cmd_bar.offset_top = -62
-	cmd_bar.offset_right = -14
-	cmd_bar.offset_bottom = -14
-	cmd_bar.alignment = BoxContainer.ALIGNMENT_END
-	cmd_bar.add_theme_constant_override("separation", 8)
-	root.add_child(cmd_bar)
+	# Bottom-right tactical command deck (Android touch targets >= 44px)
+	var cmd_deck := VBoxContainer.new()
+	cmd_deck.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	cmd_deck.offset_left = -610
+	cmd_deck.offset_top = -108
+	cmd_deck.offset_right = -14
+	cmd_deck.offset_bottom = -14
+	cmd_deck.alignment = BoxContainer.ALIGNMENT_END
+	cmd_deck.add_theme_constant_override("separation", 6)
+	root.add_child(cmd_deck)
+
+	var grp_row := HBoxContainer.new()
+	grp_row.alignment = BoxContainer.ALIGNMENT_END
+	grp_row.add_theme_constant_override("separation", 8)
+	cmd_deck.add_child(grp_row)
 
 	_sel_label = Label.new()
 	_sel_label.text = "Sel: 0"
 	_sel_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cmd_bar.add_child(_sel_label)
+	grp_row.add_child(_sel_label)
+
+	_grp_set_btn = _make_btn("Set")
+	_grp_set_btn.pressed.connect(func() -> void: selection.toggle_group_assign_mode())
+	grp_row.add_child(_grp_set_btn)
+
+	_grp_btns.clear()
+	for slot in range(1, 4):
+		var g_btn: Button = _make_btn("G%d" % slot)
+		g_btn.pressed.connect(func() -> void:
+			selection.handle_control_group_button(slot, camera_ref)
+		)
+		grp_row.add_child(g_btn)
+		_grp_btns.append(g_btn)
+
+	_queue_btn = _make_btn("Queue")
+	_queue_btn.pressed.connect(func() -> void: selection.toggle_queue_mode())
+	grp_row.add_child(_queue_btn)
+
+	_repair_btn = _make_btn("Repair")
+	_repair_btn.visible = false
+	_repair_btn.pressed.connect(func() -> void: selection.command_repair_building())
+	grp_row.add_child(_repair_btn)
+
+	_sell_btn = _make_btn("Sell")
+	_sell_btn.visible = false
+	_sell_btn.pressed.connect(func() -> void: selection.command_sell_building())
+	grp_row.add_child(_sell_btn)
+
+	# Collapsible RA2-style Production Sidebar on right edge
+	_sidebar_panel = PanelContainer.new()
+	_sidebar_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_sidebar_panel.offset_left = -214
+	_sidebar_panel.offset_top = 66
+	_sidebar_panel.offset_right = -12
+	_sidebar_panel.offset_bottom = 456
+	root.add_child(_sidebar_panel)
+
+	var sb_vbox := VBoxContainer.new()
+	sb_vbox.add_theme_constant_override("separation", 6)
+	_sidebar_panel.add_child(sb_vbox)
+
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 4)
+	sb_vbox.add_child(tab_row)
+
+	var tab_specs: Array[Array] = [
+		["building", "Bld"],
+		["infantry", "Inf"],
+		["vehicle", "Veh"],
+	]
+	for spec in tab_specs:
+		var t_key: String = str(spec[0])
+		var t_btn: Button = _make_btn(str(spec[1]))
+		t_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t_btn.pressed.connect(func() -> void:
+			_active_tab = t_key
+			_rebuild_production_items()
+		)
+		tab_row.add_child(t_btn)
+		_tab_btns[t_key] = t_btn
+
+	_prod_status_lbl = Label.new()
+	_prod_status_lbl.text = "Queue: Idle"
+	_prod_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sb_vbox.add_child(_prod_status_lbl)
+
+	_prod_list = VBoxContainer.new()
+	_prod_list.add_theme_constant_override("separation", 6)
+	_prod_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sb_vbox.add_child(_prod_list)
+
+	_prod_cancel_btn = _make_btn("Cancel")
+	_prod_cancel_btn.pressed.connect(func() -> void:
+		if production == null or resources == null:
+			return
+		var p_f: String = Services.player_faction(self)
+		if _active_tab == "building" and not production.get_ready_building(p_f).is_empty():
+			selection.cancel_placement()
+		else:
+			production.cancel_item(_active_tab, p_f, resources)
+	)
+	sb_vbox.add_child(_prod_cancel_btn)
+
+	var cmd_bar := HBoxContainer.new()
+	cmd_bar.alignment = BoxContainer.ALIGNMENT_END
+	cmd_bar.add_theme_constant_override("separation", 8)
+	cmd_deck.add_child(cmd_bar)
 
 	_mode_btn = _make_btn("Mode: Select")
 	_mode_btn.pressed.connect(func() -> void:
@@ -148,6 +285,10 @@ func _build_ui(world: WorldManager, camera: CameraManager) -> void:
 	_atk_move_btn = _make_btn("Attack-Move")
 	_atk_move_btn.pressed.connect(func() -> void: selection.arm_attack_move())
 	cmd_bar.add_child(_atk_move_btn)
+
+	var scatter_btn: Button = _make_btn("Scatter")
+	scatter_btn.pressed.connect(func() -> void: selection.command_scatter())
+	cmd_bar.add_child(scatter_btn)
 
 	var guard_btn: Button = _make_btn("Guard")
 	guard_btn.pressed.connect(func() -> void: selection.command_guard())
@@ -193,6 +334,40 @@ func _make_btn(label_text: String) -> Button:
 	return btn
 
 
+func _rebuild_production_items() -> void:
+	if _prod_list == null or production == null:
+		return
+	for child in _prod_list.get_children():
+		child.queue_free()
+	_prod_item_btns.clear()
+	_last_built_tab = _active_tab
+	var player_f: String = Services.player_faction(self)
+	var items: Array[Dictionary] = production.get_available_items(_active_tab, player_f)
+	for def in items:
+		var item_id: String = str(def["id"])
+		var s_name: String = str(def.get("short_name", item_id))
+		var cost_v: int = int(def.get("cost", 0))
+		var btn: Button = _make_btn("%s $%d" % [s_name, cost_v])
+		btn.pressed.connect(func() -> void: _on_prod_item_pressed(item_id))
+		_prod_list.add_child(btn)
+		_prod_item_btns.append({
+			"id": item_id,
+			"short_name": s_name,
+			"cost": cost_v,
+			"btn": btn,
+		})
+
+
+func _on_prod_item_pressed(item_id: String) -> void:
+	if production == null:
+		return
+	var player_f: String = Services.player_faction(self)
+	if _active_tab == "building" and production.get_ready_building(player_f) == item_id:
+		selection.arm_building_placement(item_id)
+		return
+	production.queue_item(_active_tab, item_id, player_f, buildings)
+
+
 func _process(_delta: float) -> void:
 	if sim == null or units == null or buildings == null:
 		return
@@ -218,14 +393,23 @@ func _process(_delta: float) -> void:
 			int(rstats.get("total_chunks", 0)),
 		]
 		_grid_btn.text = "Grid*" if bool(rstats.get("grid_overlay", false)) else "Grid"
+	if fog_ref != null and _fog_btn != null:
+		_fog_btn.text = "Fog*" if fog_ref.enabled else "Fog"
 	if world != null:
 		_map_btn.text = "Map: %s" % world.current_map_title.get_slice(" ", 0)
 
+	var pwr_tag: String = " LOW!" if bool(pwr["low_power"]) else ""
+	var inc_txt: String = ""
+	if resources != null:
+		inc_txt = " (+%d/m)" % resources.get_income_per_minute(player_f)
+
 	_stats_label.text = (
-		"Credits %d | Pwr %+d | %d vs %d | FPS %d | %.2f ms%s"
+		"Cr %d%s | Pwr %+d%s | %d vs %d | %d FPS | %.2f ms%s"
 		% [
 			credits_val,
+			inc_txt,
 			net_pwr,
+			pwr_tag,
 			p_units,
 			e_units,
 			Engine.get_frames_per_second(),
@@ -233,11 +417,36 @@ func _process(_delta: float) -> void:
 			chunk_txt,
 		]
 	)
+	_build_toggle_btn.text = "Build*" if _sidebar_open else "Build"
 	_hz_btn.text = "Sim: %d Hz" % hz_val
 	_speed_btn.text = "%.1fx" % spd_val
 	_pause_btn.text = "Resume" if cur_state == GameManagerScript.GameState.PAUSED else "Pause"
-	_sel_label.text = "Sel: %d" % units.get_selected_ids().size()
+	var summary: Dictionary = units.get_selected_summary()
+	var s_tot: int = int(summary["total"])
+	var s_veh: int = int(summary["vehicles"])
+	var s_inf: int = int(summary["infantry"])
+	var s_vet: int = int(summary["veterans"]) + int(summary["elites"])
+	if s_tot == 0:
+		_sel_label.text = "Sel: 0"
+	elif s_vet > 0:
+		_sel_label.text = "Sel: %d (%dV/%dI, %d*)" % [s_tot, s_veh, s_inf, s_vet]
+	else:
+		_sel_label.text = "Sel: %d (%dV/%dI)" % [s_tot, s_veh, s_inf]
+
+	var sel_b: Dictionary = buildings.get_selected_building()
+	var show_b_ops: bool = not sel_b.is_empty() and str(sel_b["faction"]) == player_f
+	_repair_btn.visible = show_b_ops
+	_sell_btn.visible = show_b_ops
+	if show_b_ops:
+		_repair_btn.text = "Repair*" if bool(sel_b["repairing"]) else "Repair"
+
 	_atk_move_btn.text = "Attack-Move*" if selection.attack_move_armed else "Attack-Move"
+	_queue_btn.text = "Queue*" if selection.queue_mode else "Queue"
+	_grp_set_btn.text = "Set*" if selection.group_assign_mode else "Set"
+	for i in range(_grp_btns.size()):
+		var cnt: int = selection.get_control_group_count(i + 1)
+		_grp_btns[i].text = "G%d:%d" % [i + 1, cnt] if cnt > 0 else "G%d" % (i + 1)
+	_refresh_production_sidebar(player_f)
 
 	if cur_state == GameManagerScript.GameState.VICTORY:
 		_outcome_panel.visible = true
@@ -247,3 +456,43 @@ func _process(_delta: float) -> void:
 		_outcome_label.text = "Defeat — Aegis Command Lost"
 	else:
 		_outcome_panel.visible = false
+
+
+func _refresh_production_sidebar(player_f: String) -> void:
+	if production == null or _sidebar_panel == null or not _sidebar_panel.visible:
+		return
+	if _last_built_tab != _active_tab:
+		_rebuild_production_items()
+	for tk in _tab_btns.keys():
+		var tb: Button = _tab_btns[tk]
+		var lbl: String = "Bld" if tk == "building" else ("Inf" if tk == "infantry" else "Veh")
+		tb.text = "%s*" % lbl if str(tk) == _active_tab else lbl
+
+	var ready_b: String = production.get_ready_building(player_f)
+	var active: Dictionary = production.get_active_entry(player_f, _active_tab)
+	if _active_tab == "building" and not ready_b.is_empty():
+		_prod_status_lbl.text = "READY: Tap map"
+	elif active.is_empty():
+		_prod_status_lbl.text = "Queue: Idle"
+	else:
+		var pct: int = int(round(float(active["progress"]) * 100.0))
+		var hold: String = " (No Cr)" if bool(active["stalled"]) else ""
+		_prod_status_lbl.text = "%d%%%s" % [pct, hold]
+
+	for entry in _prod_item_btns:
+		var item_id: String = str(entry["id"])
+		var s_name: String = str(entry["short_name"])
+		var cost_v: int = int(entry["cost"])
+		var btn: Button = entry["btn"]
+		var q_cnt: int = production.get_queue_count(player_f, _active_tab, item_id)
+		var is_ready: bool = _active_tab == "building" and ready_b == item_id
+		var can_q: bool = production.can_queue_item(_active_tab, item_id, player_f, buildings)
+		if is_ready:
+			btn.text = "%s [PLACE]" % s_name
+			btn.disabled = false
+		elif q_cnt > 0:
+			btn.text = "%s $%d (x%d)" % [s_name, cost_v, q_cnt]
+			btn.disabled = false
+		else:
+			btn.text = "%s $%d" % [s_name, cost_v]
+			btn.disabled = not can_q

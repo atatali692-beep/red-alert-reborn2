@@ -14,6 +14,8 @@ var buildings: BuildingManager
 var projectiles: ProjectileManager
 var effects: EffectManager
 var selection: SelectionManager
+var resources: ResourceManager
+var fog: FogManager
 
 var show_grid_overlay: bool = false
 
@@ -59,6 +61,15 @@ func setup(
 
 func are_assets_ready() -> bool:
 	return _assets_ready
+
+
+func set_resources(p_resources: ResourceManager) -> void:
+	resources = p_resources
+
+
+func set_fog(p_fog: FogManager) -> void:
+	fog = p_fog
+	queue_redraw()
 
 
 func set_grid_overlay(enabled: bool) -> void:
@@ -129,9 +140,13 @@ func _draw() -> void:
 	_draw_terrain(cull_rect)
 	_draw_craters(cull_rect)
 	_draw_order_rings()
+	_draw_tactical_orders()
+	_draw_building_rally_lines()
 	_draw_sorted_entities(cull_rect)
 	_draw_projectiles()
 	_draw_effects()
+	_draw_fog_overlay(cull_rect)
+	_draw_placement_ghost()
 
 
 func _get_world_cull_rect() -> Rect2:
@@ -369,18 +384,77 @@ func _draw_order_rings() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+func _draw_tactical_orders() -> void:
+	if units == null:
+		return
+	var col_move := Color(0.28, 0.85, 0.96, 0.72)
+	var col_amove := Color(0.98, 0.72, 0.22, 0.78)
+	var col_attack := Color(0.96, 0.28, 0.26, 0.85)
+	var col_queue := Color(0.55, 0.92, 1.0, 0.50)
+
+	for u in units.get_all_units():
+		if not u["alive"] or not u["selected"]:
+			continue
+		var origin_iso: Vector2 = world.grid_to_iso(u["pos"])
+		var state: String = str(u["state"])
+		var tail_iso: Vector2 = origin_iso
+
+		if state == "attack":
+			var tk: String = str(u["target_kind"])
+			var tid: int = int(u["target_id"])
+			var t_valid: bool = false
+			var t_pos := Vector2.ZERO
+			if tk == "unit":
+				var tu: Dictionary = units.get_unit(tid)
+				if not tu.is_empty() and tu["alive"]:
+					t_pos = tu["pos"]
+					t_valid = true
+			elif tk == "building" and buildings != null:
+				var tb: Dictionary = buildings.get_building(tid)
+				if not tb.is_empty() and tb["alive"]:
+					t_pos = tb["pos"]
+					t_valid = true
+			if t_valid:
+				var tgt_iso: Vector2 = world.grid_to_iso(t_pos)
+				draw_line(origin_iso, tgt_iso, col_attack, 1.8)
+				draw_circle(tgt_iso, 3.5, col_attack)
+				tail_iso = tgt_iso
+		elif state == "move" or state == "attack_move":
+			var goal_iso: Vector2 = world.grid_to_iso(u["move_goal"])
+			var line_col: Color = col_amove if state == "attack_move" else col_move
+			draw_line(origin_iso, goal_iso, line_col, 1.6)
+			draw_circle(goal_iso, 3.0, line_col)
+			tail_iso = goal_iso
+
+		var queued: Array = u.get("queued_orders", [])
+		for entry in queued:
+			var q_iso: Vector2 = world.grid_to_iso(entry["dest"])
+			var q_col: Color = col_amove if str(entry["kind"]) == "attack_move" else col_queue
+			draw_line(tail_iso, q_iso, q_col, 1.3)
+			draw_circle(q_iso, 2.5, q_col)
+			tail_iso = q_iso
+
+
 func _draw_sorted_entities(cull_rect: Rect2) -> void:
 	_draw_items.clear()
+	var player_f: String = Services.player_faction(self)
+	var use_fog: bool = fog != null and fog.enabled
 	if buildings != null:
 		for b in buildings.get_all_buildings():
 			if b["alive"]:
 				var bp: Vector2 = b["pos"]
+				var is_enemy: bool = str(b["faction"]) != player_f
+				if use_fog and is_enemy and not fog.is_explored_world(bp):
+					continue
 				if cull_rect.has_point(world.grid_to_iso(bp)):
 					_draw_items.append({"depth": bp.x + bp.y, "kind": "building", "data": b})
 	if units != null:
 		for u in units.get_all_units():
 			if u["alive"]:
 				var up: Vector2 = u["pos"]
+				var is_enemy_u: bool = str(u["faction"]) != player_f
+				if use_fog and is_enemy_u and not fog.is_visible_world(up):
+					continue
 				if cull_rect.has_point(world.grid_to_iso(up)):
 					_draw_items.append({"depth": up.x + up.y, "kind": "unit", "data": u})
 	_draw_items.sort_custom(
@@ -423,7 +497,33 @@ func _draw_building(b: Dictionary) -> void:
 	var dh: float = src_r.size.y * scale
 	var dst := Rect2(p.x - dw * ax, p.y - dh * ay, dw, dh)
 	var tint: Color = Color(1.6, 1.6, 1.6, 1.0) if flash else Color.WHITE
+	var role_tint: String = str(b.get("role_tint", ""))
+	if not flash and not role_tint.is_empty():
+		tint = Color(role_tint)
 	draw_texture_rect_region(_tex_buildings, dst, src_r, tint)
+
+	if bool(b["selected"]) and not str(b.get("weapon_id", "")).is_empty():
+		var rad_px: float = 7.4 * 64.0
+		draw_set_transform(p, 0.0, Vector2(1.0, 0.5))
+		draw_arc(Vector2.ZERO, rad_px, 0.0, TAU, 40, Color(0.28, 0.85, 1.0, 0.35), 2.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	if (
+		not str(b.get("weapon_id", "")).is_empty()
+		and int(b.get("power_delta", 0)) < 0
+		and buildings != null
+		and bool(buildings.get_power_balance(str(b["faction"]))["low_power"])
+		and ThemeDB.fallback_font != null
+	):
+		draw_string(
+			ThemeDB.fallback_font,
+			p + Vector2(-28.0, -dh * 0.82),
+			"LOW PWR",
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			11,
+			Color(1.0, 0.72, 0.18, 0.95)
+		)
 
 	_draw_health_bar(
 		p + Vector2(0.0, -dh * 0.68),
@@ -431,6 +531,12 @@ func _draw_building(b: Dictionary) -> void:
 		float(b["hp"]) / float(b["max_hp"]),
 		bool(b["selected"])
 	)
+	if bool(b.get("repairing", false)):
+		var pulse: float = 0.55 + 0.45 * sin(_time * 8.0)
+		var rp: Vector2 = p + Vector2(0.0, -dh * 0.78)
+		var w_col := Color(0.98, 0.84, 0.22, pulse)
+		draw_line(rp + Vector2(-6.0, 0.0), rp + Vector2(6.0, 0.0), w_col, 2.8)
+		draw_line(rp + Vector2(0.0, -6.0), rp + Vector2(0.0, 6.0), w_col, 2.8)
 
 
 func _draw_unit(u: Dictionary) -> void:
@@ -475,7 +581,14 @@ func _draw_unit(u: Dictionary) -> void:
 			draw_sz
 		)
 		draw_texture_rect_region(tex, dst, src_r, tint)
+		var v_rank: int = int(u.get("veterancy", 0))
 		_draw_health_bar(p + Vector2(0.0, -52.0), 42.0, float(u["hp"]) / float(u["max_hp"]), selected)
+		if str(u["type_id"]) == "aegis_harvester" and resources != null:
+			var cargo_r: float = resources.get_harvester_ratio(int(u["id"]))
+			if cargo_r > 0.01 or selected:
+				_draw_cargo_bar(p + Vector2(0.0, -46.0), 42.0, cargo_r)
+		if v_rank > 0:
+			_draw_veterancy_badge(p + Vector2(26.0, -50.0), v_rank)
 	else:
 		var dir_i: int = _angle_to_dir8(float(u["turret_angle"]))
 		var is_aegis: bool = style == "infantry_aegis"
@@ -486,7 +599,10 @@ func _draw_unit(u: Dictionary) -> void:
 		var sz_i: float = 56.0
 		var dst_i := Rect2(p.x - sz_i * 0.5, p.y - sz_i * 0.90 - walk_bob, sz_i, sz_i)
 		draw_texture_rect_region(_tex_infantry, dst_i, src_i, tint)
+		var inf_rank: int = int(u.get("veterancy", 0))
 		_draw_health_bar(p + Vector2(0.0, -54.0), 22.0, float(u["hp"]) / float(u["max_hp"]), selected)
+		if inf_rank > 0:
+			_draw_veterancy_badge(p + Vector2(16.0, -52.0), inf_rank)
 
 
 func _angle_to_dir8(world_angle: float) -> int:
@@ -517,6 +633,85 @@ func _draw_health_bar(pos: Vector2, width_px: float, ratio: float, always_show: 
 		2.5
 	)
 	draw_rect(fill_rect, bar_col)
+
+
+func _draw_cargo_bar(pos: Vector2, width_px: float, ratio: float) -> void:
+	var clamped: float = clampf(ratio, 0.0, 1.0)
+	var r_bg := Rect2(pos.x - width_px * 0.5, pos.y, width_px, 4.0)
+	draw_rect(r_bg, Color(0.08, 0.07, 0.04, 0.85))
+	var fill := Rect2(
+		r_bg.position.x + 1.0, r_bg.position.y + 1.0, (width_px - 2.0) * clamped, 2.0
+	)
+	draw_rect(fill, Color(0.96, 0.78, 0.22))
+
+
+func _draw_building_rally_lines() -> void:
+	if buildings == null:
+		return
+	var sel_b: Dictionary = buildings.get_selected_building()
+	if sel_b.is_empty() or str(sel_b["produces"]).is_empty():
+		return
+	var b_iso: Vector2 = world.grid_to_iso(sel_b["pos"])
+	var r_iso: Vector2 = world.grid_to_iso(sel_b["rally_point"])
+	var col := Color(0.32, 0.90, 0.98, 0.78)
+	draw_line(b_iso, r_iso, col, 2.0)
+	draw_circle(r_iso, 4.5, col)
+
+
+func _draw_placement_ghost() -> void:
+	if selection == null or not selection.placement_active or world == null:
+		return
+	var hw: float = WorldManager.TILE_WIDTH * 0.5
+	var hh: float = WorldManager.TILE_HEIGHT * 0.5
+	var tiles_meta: Dictionary = _meta.get("terrain", {}).get("tiles", {})
+	var r_ok: Rect2 = _rect_from_arr(tiles_meta.get("build_grid_ok", [256, 448, 128, 64]))
+	var r_bad: Rect2 = _rect_from_arr(tiles_meta.get("build_grid_bad", [384, 448, 128, 64]))
+	var orig: Vector2i = selection.placement_cell
+	var fp: Vector2i = selection.placement_footprint
+	var all_ok: bool = selection.placement_valid
+
+	# Highlight base build radius around friendly buildings
+	var player_f: String = Services.player_faction(self)
+	if buildings != null:
+		for b in buildings.get_all_buildings():
+			if not b["alive"] or str(b["faction"]) != player_f:
+				continue
+			var bp: Vector2 = world.grid_to_iso(b["pos"])
+			var rad_px: float = float(b["build_radius"]) * 64.0
+			draw_set_transform(bp, 0.0, Vector2(1.0, 0.5))
+			draw_arc(Vector2.ZERO, rad_px, 0.0, TAU, 36, Color(0.35, 0.85, 1.0, 0.28), 2.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	for dy in range(fp.y):
+		for dx in range(fp.x):
+			var tx: int = orig.x + dx
+			var ty: int = orig.y + dy
+			var z: float = float(world.get_elevation(tx, ty))
+			var center: Vector2 = world.grid_to_iso(Vector2(float(tx), float(ty)), z)
+			var dst := Rect2(center.x - hw, center.y - hh, hw * 2.0, hh * 2.0)
+			var tile_ok: bool = all_ok and world.is_cell_buildable(tx, ty)
+			draw_texture_rect_region(_tex_terrain, dst, r_ok if tile_ok else r_bad)
+
+
+func _draw_veterancy_badge(pos: Vector2, rank: int) -> void:
+	if rank >= 2:
+		var gold := Color(1.0, 0.84, 0.18)
+		var dark := Color(0.18, 0.11, 0.02, 0.9)
+		draw_circle(pos, 5.2, dark)
+		var pts := PackedVector2Array([
+			pos + Vector2(0.0, -4.4),
+			pos + Vector2(3.6, 0.0),
+			pos + Vector2(0.0, 4.4),
+			pos + Vector2(-3.6, 0.0),
+		])
+		draw_colored_polygon(pts, gold)
+	else:
+		var amber := Color(0.98, 0.72, 0.22)
+		var dark_a := Color(0.14, 0.09, 0.02, 0.9)
+		draw_line(pos + Vector2(-4.0, 2.0), pos + Vector2(0.0, -2.5), dark_a, 3.6)
+		draw_line(pos + Vector2(0.0, -2.5), pos + Vector2(4.0, 2.0), dark_a, 3.6)
+		draw_line(pos + Vector2(-3.6, 1.8), pos + Vector2(0.0, -2.2), amber, 2.0)
+		draw_line(pos + Vector2(0.0, -2.2), pos + Vector2(3.6, 1.8), amber, 2.0)
 
 
 func _draw_projectiles() -> void:
@@ -582,3 +777,28 @@ func _draw_effects() -> void:
 			var dst_s := Rect2(p.x - ssz * 0.5, p.y - ssz * 0.65 - rise, ssz, ssz)
 			var st := Color(1.0, 1.0, 1.0, (1.0 - t) * 0.78)
 			draw_texture_rect_region(_tex_explosion, dst_s, src_s, st)
+
+
+func _draw_fog_overlay(cull_rect: Rect2) -> void:
+	if fog == null or not fog.enabled or world == null:
+		return
+	var hw: float = WorldManager.TILE_WIDTH * 0.5 + 1.0
+	var hh: float = WorldManager.TILE_HEIGHT * 0.5 + 1.0
+	var col_unexp := Color(0.02, 0.03, 0.05, 0.90)
+	var col_exp := Color(0.03, 0.05, 0.08, 0.42)
+	for y in range(world.height):
+		for x in range(world.width):
+			var st: int = fog.get_state(x, y)
+			if st == FogManager.VISIBLE:
+				continue
+			var z: float = float(world.get_elevation(x, y))
+			var c: Vector2 = world.grid_to_iso(Vector2(float(x), float(y)), z)
+			if not cull_rect.has_point(c):
+				continue
+			var pts := PackedVector2Array([
+				Vector2(c.x, c.y - hh),
+				Vector2(c.x + hw, c.y),
+				Vector2(c.x, c.y + hh),
+				Vector2(c.x - hw, c.y),
+			])
+			draw_colored_polygon(pts, col_unexp if st == FogManager.UNEXPLORED else col_exp)

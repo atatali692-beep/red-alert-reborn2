@@ -3,6 +3,7 @@
     "aegis_vanguard": {
       "id": "aegis_vanguard",
       "name": "Vanguard Tank",
+      "short_name": "Vanguard",
       "faction": "aegis_alliance",
       "category": "vehicle",
       "max_hp": 320.0,
@@ -14,13 +15,17 @@
       "weapon_id": "aegis_rail_cannon",
       "cost": 850,
       "build_time": 8.0,
+      "buildable": true,
+      "prerequisite": "aegis_war_factory",
       "radius": 0.44,
       "has_turret": true,
+      "xp_value": 100,
       "visual_style": "tank_aegis"
     },
     "aegis_striker": {
       "id": "aegis_striker",
       "name": "Striker Trooper",
+      "short_name": "Striker",
       "faction": "aegis_alliance",
       "category": "infantry",
       "max_hp": 95.0,
@@ -32,13 +37,17 @@
       "weapon_id": "aegis_pulse_rifle",
       "cost": 200,
       "build_time": 3.0,
+      "buildable": true,
+      "prerequisite": "aegis_barracks",
       "radius": 0.24,
       "has_turret": false,
+      "xp_value": 35,
       "visual_style": "infantry_aegis"
     },
     "iron_brawler": {
       "id": "iron_brawler",
       "name": "Ironclad Tank",
+      "short_name": "Ironclad",
       "faction": "iron_pact",
       "category": "vehicle",
       "max_hp": 410.0,
@@ -50,13 +59,17 @@
       "weapon_id": "pact_heavy_shell",
       "cost": 950,
       "build_time": 9.0,
+      "buildable": false,
+      "prerequisite": "iron_depot",
       "radius": 0.48,
       "has_turret": true,
+      "xp_value": 120,
       "visual_style": "tank_pact"
     },
     "iron_conscript": {
       "id": "iron_conscript",
       "name": "Pact Trooper",
+      "short_name": "Trooper",
       "faction": "iron_pact",
       "category": "infantry",
       "max_hp": 85.0,
@@ -68,13 +81,17 @@
       "weapon_id": "pact_assault_rifle",
       "cost": 150,
       "build_time": 2.5,
+      "buildable": false,
+      "prerequisite": "iron_outpost_hq",
       "radius": 0.24,
       "has_turret": false,
+      "xp_value": 30,
       "visual_style": "infantry_pact"
     },
     "aegis_harvester": {
       "id": "aegis_harvester",
       "name": "Ore Harvester",
+      "short_name": "Harvester",
       "faction": "aegis_alliance",
       "category": "vehicle",
       "max_hp": 650.0,
@@ -86,8 +103,12 @@
       "weapon_id": "",
       "cost": 1400,
       "build_time": 12.0,
+      "buildable": true,
+      "is_harvester": true,
+      "prerequisite": "aegis_war_factory",
       "radius": 0.54,
       "has_turret": false,
+      "xp_value": 140,
       "visual_style": "harvester_aegis"
     }
   }

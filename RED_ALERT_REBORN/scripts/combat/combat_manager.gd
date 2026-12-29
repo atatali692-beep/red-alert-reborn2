@@ -1,7 +1,10 @@
 class_name CombatManager
 extends Node
 ## Manages staggered target acquisition via SpatialHash2D, turret tracking,
-## weapon cooldowns, and projectile firing. Avoids O(N^2) scanning.
+## elevation high-ground bonuses, multi-shot bursts, veterancy scaling, and firing.
+
+const HIGH_GROUND_RANGE_MULT: float = 1.12
+const HIGH_GROUND_DAMAGE_MULT: float = 1.12
 
 var _scan_candidates: Array[int] = []
 
@@ -13,11 +16,16 @@ func step(
 	buildings: BuildingManager,
 	projectiles: ProjectileManager,
 	effects: EffectManager,
-	spatial_hash: SpatialHash2D
+	spatial_hash: SpatialHash2D,
+	world_ref: WorldManager = null
 ) -> int:
 	var total_checks: int = 0
 	var all_units: Array[Dictionary] = units.get_all_units()
 	var all_buildings: Array[Dictionary] = buildings.get_all_buildings()
+
+	var w_ref: WorldManager = world_ref
+	if w_ref == null and get_parent() != null:
+		w_ref = get_parent().get_node_or_null("WorldManager") as WorldManager
 
 	for b in all_buildings:
 		if b["alive"]:
@@ -26,6 +34,10 @@ func step(
 	var reg: Node = Services.data_registry(self)
 	if reg == null:
 		return 0
+
+	total_checks += _step_defense_buildings(
+		dt, tick_index, units, buildings, projectiles, effects, spatial_hash, reg
+	)
 
 	for u in all_units:
 		if not u["alive"]:
@@ -40,9 +52,10 @@ func step(
 		var uid: int = int(u["id"])
 		var pos: Vector2 = u["pos"]
 		var faction: String = str(u["faction"])
-		var range_w: float = float(weapon.get("range", 5.0))
+		var base_range: float = float(weapon.get("range", 5.0))
 		var sight_w: float = float(u["sight_range"])
 		var state: String = str(u["state"])
+		var stance: String = str(u.get("stance", "guard"))
 
 		# Validate current target
 		var t_kind: String = str(u["target_kind"])
@@ -64,6 +77,7 @@ func step(
 			if not target_valid:
 				u["target_kind"] = ""
 				u["target_id"] = -1
+				u["burst_remaining"] = 0
 				if state == "attack":
 					u["state"] = "guard"
 
@@ -105,6 +119,13 @@ func step(
 		if not target_valid:
 			continue
 
+		var high_ground: bool = false
+		if w_ref != null:
+			high_ground = (
+				w_ref.get_elevation_at_world(pos) > w_ref.get_elevation_at_world(target_pos)
+			)
+		var range_w: float = base_range * (HIGH_GROUND_RANGE_MULT if high_ground else 1.0)
+
 		var to_target: Vector2 = target_pos - pos
 		var dist: float = to_target.length()
 		var desired_angle: float = to_target.angle()
@@ -121,12 +142,12 @@ func step(
 		if not bool(u["has_turret"]):
 			u["facing"] = u["turret_angle"]
 
-		# Explicit attack order moves unit closer if outside weapon range
+		# Explicit attack order moves unit closer if outside weapon range (unless holding)
 		if dist > range_w:
-			if state == "attack" and (u["path"] as PackedVector2Array).is_empty():
+			u["burst_remaining"] = 0
+			if state == "attack" and stance != "hold" and (u["path"] as PackedVector2Array).is_empty():
 				var approach_dir: Vector2 = (pos - target_pos).normalized()
 				var stand_off: Vector2 = target_pos + approach_dir * (range_w * 0.82)
-				var w_ref: WorldManager = get_parent().get_node_or_null("WorldManager") as WorldManager
 				if w_ref != null:
 					u["path"] = w_ref.find_path(pos, stand_off)
 					u["path_index"] = 1 if (u["path"] as PackedVector2Array).size() > 1 else 0
@@ -137,14 +158,106 @@ func step(
 				u["path"] = PackedVector2Array()
 				u["path_index"] = 0
 
-		# Fire weapon when cooldown ready and turret roughly aligned
-		if float(u["cooldown"]) <= 0.0 and absf(diff) < 0.35:
-			u["cooldown"] = float(weapon.get("cooldown", 1.5))
-			u["recoil"] = 1.0
-			var muzzle_dir: Vector2 = Vector2.from_angle(float(u["turret_angle"]))
-			var muzzle_offset: Vector2 = muzzle_dir * (float(u["radius"]) * 1.15)
-			var muzzle_pos: Vector2 = pos + muzzle_offset
-			projectiles.spawn(muzzle_pos, target_pos, t_kind, t_id, faction, weapon)
-			effects.spawn_muzzle_flash(muzzle_pos, Color(str(weapon.get("muzzle_color", "#FBBF24"))))
+		if absf(diff) >= 0.35:
+			continue
+
+		var burst_rem: int = int(u.get("burst_remaining", 0))
+		var burst_wait: float = float(u.get("burst_timer", 0.0))
+		var should_fire: bool = false
+		var starting_burst: bool = false
+
+		if burst_rem > 0 and burst_wait <= 0.0:
+			should_fire = true
+			u["burst_remaining"] = burst_rem - 1
+			u["burst_timer"] = float(weapon.get("burst_delay", 0.12))
+		elif float(u["cooldown"]) <= 0.0:
+			should_fire = true
+			starting_burst = true
+
+		if not should_fire:
+			continue
+
+		if starting_burst:
+			var rate_mult: float = units.get_fire_rate_multiplier(uid)
+			u["cooldown"] = float(weapon.get("cooldown", 1.5)) * rate_mult
+			var burst_total: int = maxi(1, int(weapon.get("burst", 1)))
+			if burst_total > 1:
+				u["burst_remaining"] = burst_total - 1
+				u["burst_timer"] = float(weapon.get("burst_delay", 0.12))
+
+		u["recoil"] = 1.0
+		var muzzle_dir: Vector2 = Vector2.from_angle(float(u["turret_angle"]))
+		var muzzle_offset: Vector2 = muzzle_dir * (float(u["radius"]) * 1.15)
+		var muzzle_pos: Vector2 = pos + muzzle_offset
+		var dmg_mult: float = units.get_damage_multiplier(uid)
+		if high_ground:
+			dmg_mult *= HIGH_GROUND_DAMAGE_MULT
+		projectiles.spawn(muzzle_pos, target_pos, t_kind, t_id, faction, weapon, uid, dmg_mult)
+		effects.spawn_muzzle_flash(muzzle_pos, Color(str(weapon.get("muzzle_color", "#FBBF24"))))
 
 	return total_checks
+
+
+func _step_defense_buildings(
+	dt: float,
+	tick_index: int,
+	units: UnitManager,
+	buildings: BuildingManager,
+	projectiles: ProjectileManager,
+	effects: EffectManager,
+	spatial_hash: SpatialHash2D,
+	reg: Node
+) -> int:
+	var checks: int = 0
+	var pwr_cache: Dictionary = {}
+	for b in buildings.get_all_buildings():
+		if not b["alive"]:
+			continue
+		var weapon_id: String = str(b.get("weapon_id", ""))
+		if weapon_id.is_empty():
+			continue
+		var cd: float = maxf(0.0, float(b.get("cooldown", 0.0)) - dt)
+		b["cooldown"] = cd
+
+		var faction: String = str(b["faction"])
+		if not pwr_cache.has(faction):
+			pwr_cache[faction] = bool(buildings.get_power_balance(faction)["low_power"])
+		# Classic RA2 rule: powered base defenses go offline under low power
+		if int(b.get("power_delta", 0)) < 0 and bool(pwr_cache[faction]):
+			continue
+		if cd > 0.0:
+			continue
+
+		var bid: int = int(b["id"])
+		if (bid + tick_index) % 2 != 0:
+			continue
+
+		var weapon: Dictionary = reg.call("get_weapon", weapon_id)
+		if weapon.is_empty():
+			continue
+		var pos: Vector2 = b["pos"]
+		var range_w: float = float(weapon.get("range", 7.0))
+		checks += spatial_hash.query_radius(pos, range_w, _scan_candidates)
+		var best_id: int = -1
+		var best_d2: float = range_w * range_w
+		var best_pos := Vector2.ZERO
+		for cid in _scan_candidates:
+			var cand: Dictionary = units.get_unit(cid)
+			if cand.is_empty() or not cand["alive"] or str(cand["faction"]) == faction:
+				continue
+			var d2: float = pos.distance_squared_to(cand["pos"])
+			if d2 < best_d2:
+				best_d2 = d2
+				best_id = cid
+				best_pos = cand["pos"]
+		if best_id < 0:
+			continue
+
+		b["turret_angle"] = (best_pos - pos).angle()
+		b["cooldown"] = float(weapon.get("cooldown", 1.35))
+		var muzzle_dir: Vector2 = Vector2.from_angle(float(b["turret_angle"]))
+		var muzzle_pos: Vector2 = pos + muzzle_dir * 0.65
+		projectiles.spawn(muzzle_pos, best_pos, "unit", best_id, faction, weapon, -bid, 1.0)
+		effects.spawn_muzzle_flash(muzzle_pos, Color(str(weapon.get("muzzle_color", "#38BDF8"))))
+	return checks
+

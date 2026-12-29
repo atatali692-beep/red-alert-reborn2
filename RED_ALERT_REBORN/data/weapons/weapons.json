@@ -51,17 +51,19 @@
       "projectile_type": "rail_bolt",
       "warhead_id": "ap_precision",
       "burst": 1,
+      "burst_delay": 0.0,
       "muzzle_color": "#60A5FA"
     },
     "aegis_pulse_rifle": {
       "id": "aegis_pulse_rifle",
       "damage": 14.0,
       "range": 4.4,
-      "cooldown": 0.62,
+      "cooldown": 0.85,
       "projectile_speed": 20.0,
       "projectile_type": "tracer",
       "warhead_id": "kinetic_rifle",
-      "burst": 1,
+      "burst": 2,
+      "burst_delay": 0.12,
       "muzzle_color": "#93C5FD"
     },
     "pact_heavy_shell": {
@@ -73,18 +75,32 @@
       "projectile_type": "shell",
       "warhead_id": "heavy_he",
       "burst": 1,
+      "burst_delay": 0.0,
       "muzzle_color": "#F97316"
     },
     "pact_assault_rifle": {
       "id": "pact_assault_rifle",
       "damage": 12.0,
       "range": 4.0,
-      "cooldown": 0.56,
+      "cooldown": 0.82,
       "projectile_speed": 18.0,
       "projectile_type": "tracer",
       "warhead_id": "auto_cannon",
-      "burst": 1,
+      "burst": 2,
+      "burst_delay": 0.11,
       "muzzle_color": "#FBBF24"
+    },
+    "aegis_rail_turret": {
+      "id": "aegis_rail_turret",
+      "damage": 54.0,
+      "range": 7.4,
+      "cooldown": 1.35,
+      "projectile_speed": 18.0,
+      "projectile_type": "rail_bolt",
+      "warhead_id": "ap_precision",
+      "burst": 1,
+      "burst_delay": 0.0,
+      "muzzle_color": "#38BDF8"
     }
   }
 }

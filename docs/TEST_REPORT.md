@@ -7,13 +7,16 @@
 
 | Check | Method | Result |
 | :--- | :--- | :--- |
-| Stage 1–2 Asset Manifest & Integrity | `python3 RED_ALERT_REBORN/tools/validate_assets.py` | **PASS** (exit `0`; 9 assets, 3.46 MB disk, 14.25 MB raw VRAM, ~1.78 MB est. ETC2/ASTC, `terrain_atlas.png` `512×512`) |
-| Stage 1–2 Atlas Baking Pipeline | `python3 RED_ALERT_REBORN/tools/bake_isometric_assets.py` | **PASS** (23.00 s; 8 RGBA PNG atlases + `atlases_meta.json` v1.2.0 + `assets_manifest.json`) |
+| Stage 1–5 Asset Manifest & Integrity | `python3 RED_ALERT_REBORN/tools/validate_assets.py` | **PASS** (exit `0`; 9 assets, 3.82 MB disk, 14.25 MB raw VRAM, ~1.78 MB est. ETC2/ASTC, `buildings_atlas.png` `1024×1024` w/ 8 dedicated structures) |
+| Stage 1–5 Atlas Baking Pipeline | `python3 RED_ALERT_REBORN/tools/bake_isometric_assets.py` | **PASS** (24.69 s; 8 RGBA PNG atlases + `atlases_meta.json` v1.3.0 + `assets_manifest.json`) |
 | Stage 2 3-Map Simulator & Collision Check | `python3 RED_ALERT_REBORN/tools/render_stage2_previews.py` | **PASS** (`frontier_crossing`: 17 steps/0 coll, `twin_canyons`: 30 steps/0 coll, `delta_bastion`: 36 steps/0 coll) |
 | JSON Data Catalog Integrity | `python3` JSON parse across `data/` & `assets/` | **PASS** (10 JSON files, 0 parse errors) |
-| GDScript Basic Static Sanity | `python3` bracket balance, `res://` existence, line len `<= 100`, bare autoload check | **PASS** (21 `.gd` files, 0 errors after wrapping 1 line in `run_stage2_tests.gd`) |
+| GDScript Basic Static Sanity | `python3` bracket balance, `res://` existence, line len `<= 100`, bare autoload check | **PASS** (27 `.gd` files, 0 errors) |
+| Stage 3 Tactical Composite Generator | `python3 RED_ALERT_REBORN/tools/render_stage3_preview.py` | **PASS** (exit `0`; `docs/preview_stage3_combat.png` generated & inspected) |
+| Stage 4 Economy Composite Generator | `python3 RED_ALERT_REBORN/tools/render_stage4_preview.py` | **PASS** (exit `0`; `docs/preview_stage4_economy.png` generated & inspected) |
+| Stage 5 Dedicated Art & Fog Composite | `python3 RED_ALERT_REBORN/tools/render_stage5_preview.py` | **PASS** (exit `0`; `docs/preview_stage5.png` generated & inspected) |
 | Web Dossier Build & Type Check | `compile_applet` + `lint_applet` | **PASS** (`vite build` + `tsc --noEmit`) |
-| CI Workflow & `gdlint` Mirror Check | `python3` check on `.github/workflows/godot-android-ci.yml` + 21 `.gd` files | **PASS** (SDK 36 / `36.1.0`; `validate_assets.py` not yet invoked in CI — **KI-012**) |
+| CI Workflow & `gdlint` Mirror Check | `python3` check on `.github/workflows/godot-android-ci.yml` + 27 `.gd` files | **PASS** (SDK 36 / `36.1.0`; `validate_assets.py` not yet invoked in CI — **KI-012**) |
 
 ## 2. CI Run History & Fixes
 
@@ -54,4 +57,32 @@
 - Updated `res://tests/run_stage1_tests.gd` (with manifest + 8-atlas assertions) — **NOT YET VERIFIED**
 - Live in-engine Godot screenshots & profiler draw-call/VRAM capture — **NOT YET VERIFIED**
 - Post-Stage-1 Android ARM64 debug APK export & real-device `20 / 30 / 60 Hz` profiling — **NOT YET VERIFIED**
+
+## 4. Verification Status (Post-Stage 3 Units, Orders & Combat)
+
+- Stage 1–3 asset manifest, license metadata, SHA-256 hashes & PNG headers (`validate_assets.py`) — **PASS** locally
+- Stage 3 static audit (10 JSON + 22 `.gd` files) — **PASS** locally (0 errors, 0 bare singletons, all lines `<= 100` chars)
+- Offline Stage 3 tactical composite (`docs/preview_stage3_combat.png`) — **INSPECTED** (pipeline composite only, not live Godot render)
+- Stage 3 Godot 4.8 headless import & `res://tests/run_stage3_tests.gd` — **NOT YET VERIFIED**
+- Live in-engine Godot screenshots & profiler draw-call/VRAM capture — **NOT YET VERIFIED**
+- Post-Stage-3 Android ARM64 debug APK export & real-device `20 / 30 / 60 Hz` profiling — **NOT YET VERIFIED**
+
+## 5. Verification Status (Post-Stage 4 Economy, Construction & Sidebar)
+
+- Stage 1–4 asset manifest, license metadata, SHA-256 hashes & PNG headers (`validate_assets.py`) — **PASS** locally
+- Stage 4 static audit (10 JSON + 25 `.gd` files) — **PASS** locally (0 errors, 0 bare singletons, all lines `<= 100` chars)
+- Offline Stage 4 economy composite (`docs/preview_stage4_economy.png`) — **INSPECTED** (pipeline composite only, not live Godot render)
+- Stage 4 Godot 4.8 headless import & `res://tests/run_stage4_tests.gd` — **NOT YET VERIFIED**
+- Live in-engine Godot screenshots & profiler draw-call/VRAM capture — **NOT YET VERIFIED**
+- Post-Stage-4 Android ARM64 debug APK export & real-device `20 / 30 / 60 Hz` profiling — **NOT YET VERIFIED**
+
+## 6. Verification Status (Post-Stage 5 Dedicated Building Art, Defenses, Fog & AI)
+
+- Stage 1–5 asset manifest, license metadata, SHA-256 hashes & PNG headers (`validate_assets.py`) — **PASS** locally (0 extra VRAM, `buildings_atlas.png` still `1024×1024`)
+- Stage 5 static audit (10 JSON + 27 `.gd` files) — **PASS** locally (0 errors, 0 bare singletons, all lines `<= 100` chars)
+- Dedicated building cutouts (`buildings_atlas.png` Row 3: `refinery_aegis`, `factory_aegis`, `turret_aegis`) — **INSPECTED**
+- Offline Stage 5 composite (`docs/preview_stage5.png`) — **INSPECTED** (pipeline composite only, not live Godot render)
+- Stage 5 Godot 4.8 headless import & `res://tests/run_stage5_tests.gd` — **NOT YET VERIFIED**
+- Live in-engine Godot screenshots & profiler draw-call/VRAM capture — **NOT YET VERIFIED**
+- Post-Stage-5 Android ARM64 debug APK export & real-device `20 / 30 / 60 Hz` profiling — **NOT YET VERIFIED**
 

@@ -7,6 +7,11 @@ var world: WorldManager
 var units: UnitManager
 var buildings: BuildingManager
 var camera: CameraManager
+var fog: FogManager
+
+
+func set_fog(p_fog: FogManager) -> void:
+	fog = p_fog
 
 
 func setup(
@@ -75,16 +80,25 @@ func _draw() -> void:
 				col = Color(0.88, 0.68, 0.18)
 			if z > 0 and t != WorldManager.TerrainType.CLIFF:
 				col = col.lightened(float(z) * 0.10)
+			if fog != null and fog.enabled:
+				var f_st: int = fog.get_state(x, y)
+				if f_st == FogManager.UNEXPLORED:
+					col = Color(0.03, 0.04, 0.06)
+				elif f_st == FogManager.EXPLORED:
+					col = col.darkened(0.48)
 			draw_rect(Rect2(float(x) * cw, float(y) * ch, cw + 0.5, ch + 0.5), col)
 
+	var player_f: String = Services.player_faction(self)
+	var use_fog: bool = fog != null and fog.enabled
 	if buildings != null:
 		for b in buildings.get_all_buildings():
 			if not b["alive"]:
 				continue
 			var p: Vector2 = b["pos"]
-			var col_b := Color(0.95, 0.26, 0.24)
-			if str(b["faction"]) == Services.player_faction(self):
-				col_b = Color(0.32, 0.6, 1.0)
+			var is_enemy_b: bool = str(b["faction"]) != player_f
+			if use_fog and is_enemy_b and not fog.is_explored_world(p):
+				continue
+			var col_b := Color(0.95, 0.26, 0.24) if is_enemy_b else Color(0.32, 0.6, 1.0)
 			draw_rect(Rect2(p.x * cw - 3.0, p.y * ch - 3.0, 6.5, 6.5), col_b)
 
 	if units != null:
@@ -92,9 +106,10 @@ func _draw() -> void:
 			if not u["alive"]:
 				continue
 			var pu: Vector2 = u["pos"]
-			var col_u := Color(1.0, 0.4, 0.36)
-			if str(u["faction"]) == Services.player_faction(self):
-				col_u = Color(0.55, 0.85, 1.0)
+			var is_enemy_u: bool = str(u["faction"]) != player_f
+			if use_fog and is_enemy_u and not fog.is_visible_world(pu):
+				continue
+			var col_u := Color(1.0, 0.4, 0.36) if is_enemy_u else Color(0.55, 0.85, 1.0)
 			draw_circle(Vector2(pu.x * cw, pu.y * ch), 2.4, col_u)
 
 	if camera != null:

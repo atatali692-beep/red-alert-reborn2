@@ -755,19 +755,77 @@ def build_ore_atlas() -> dict:
 # 3. Buildings Atlas (1024x1024 RGBA)
 # ---------------------------------------------------------------------------
 
+def key_white_sprite(src: ImageRGBA) -> ImageRGBA:
+    w, h = src.w, src.h
+    out = ImageRGBA(w, h, bytearray(src.data))
+    d = out.data
+    visited = bytearray(w * h)
+    q: collections.deque[tuple[int, int]] = collections.deque()
+
+    def _is_white_bg(idx: int) -> bool:
+        r, g, b = d[idx], d[idx + 1], d[idx + 2]
+        return r >= 228 and g >= 228 and b >= 228 and max(r, g, b) - min(r, g, b) <= 22
+
+    for x in range(w):
+        for y in (0, h - 1):
+            p = y * w + x
+            if not visited[p] and _is_white_bg(p * 4):
+                visited[p] = 1
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            p = y * w + x
+            if not visited[p] and _is_white_bg(p * 4):
+                visited[p] = 1
+                q.append((x, y))
+
+    while q:
+        x, y = q.popleft()
+        di = (y * w + x) * 4
+        d[di + 3] = 0
+        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= nx < w and 0 <= ny < h:
+                np = ny * w + nx
+                if not visited[np] and _is_white_bg(np * 4):
+                    visited[np] = 1
+                    q.append((nx, ny))
+
+    # Feather single-pixel bright fringe bordering transparent cutout
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            pi = (y * w + x) * 4
+            if d[pi + 3] == 0:
+                continue
+            r, g, b = d[pi], d[pi + 1], d[pi + 2]
+            if r >= 200 and g >= 200 and b >= 200 and max(r, g, b) - min(r, g, b) <= 24:
+                has_bg = (
+                    d[((y - 1) * w + x) * 4 + 3] == 0
+                    or d[((y + 1) * w + x) * 4 + 3] == 0
+                    or d[(y * w + (x - 1)) * 4 + 3] == 0
+                    or d[(y * w + (x + 1)) * 4 + 3] == 0
+                )
+                if has_bg:
+                    lum = (r + g + b) / 3.0
+                    d[pi + 3] = clamp_u8((240.0 - lum) / 40.0 * 210.0)
+    return out
+
+
 def build_buildings_atlas() -> dict:
     atlas = ImageRGBA(1024, 1024)
     specs = [
-        ("hq_aegis", "aegis_command_hub.jpg", 0, 0, 448, 416, [0.5, 0.74]),
-        ("hq_pact", "iron_outpost_hq.jpg", 448, 0, 448, 416, [0.5, 0.74]),
-        ("barracks_aegis", "aegis_barracks.jpg", 0, 416, 320, 296, [0.5, 0.74]),
-        ("power_aegis", "aegis_power_core.jpg", 320, 416, 320, 296, [0.5, 0.74]),
-        ("barracks_pact", "iron_depot.jpg", 640, 416, 320, 296, [0.5, 0.74]),
+        ("hq_aegis", "aegis_command_hub.jpg", 0, 0, 448, 416, [0.5, 0.74], "magenta"),
+        ("hq_pact", "iron_outpost_hq.jpg", 448, 0, 448, 416, [0.5, 0.74], "magenta"),
+        ("barracks_aegis", "aegis_barracks.jpg", 0, 416, 320, 296, [0.5, 0.74], "magenta"),
+        ("power_aegis", "aegis_power_core.jpg", 320, 416, 320, 296, [0.5, 0.74], "magenta"),
+        ("barracks_pact", "iron_depot.jpg", 640, 416, 320, 296, [0.5, 0.74], "magenta"),
+        ("refinery_aegis", "aegis_refinery.jpg", 0, 712, 320, 296, [0.5, 0.74], "white"),
+        ("factory_aegis", "aegis_war_factory.jpg", 320, 712, 320, 296, [0.5, 0.74], "white"),
+        ("turret_aegis", "aegis_defense_turret.jpg", 640, 712, 320, 296, [0.5, 0.74], "white"),
     ]
     entries = {}
-    for style, fname, x, y, sw, sh, anchor in specs:
+    for style, fname, x, y, sw, sh, anchor, key_mode in specs:
         raw = load_image_rgba(SRC_DIR / fname, 560)
-        keyed = key_magenta_sprite(raw, keep_shadow=True)
+        keyed = key_white_sprite(raw) if key_mode == "white" else key_magenta_sprite(raw, keep_shadow=True)
         slot = fit_sprite_to_slot(keyed, sw, sh, pad=8, anchor_mode="bottom")
         atlas.blit_replace(slot, x, y)
         entries[style] = {"rect": [x, y, sw, sh], "anchor": anchor}
@@ -1206,7 +1264,7 @@ def build_manifest(meta: dict) -> dict:
     manifest = {
         "schema_version": "1.0.0",
         "project": "RED ALERT REBORN",
-        "stage": "Stage 2 — Core World & Isometric Rendering",
+        "stage": "Stage 5 — Dedicated Building Art, Base Defenses, Fog of War & Smart AI",
         "projection": "2:1 dimetric (128x64 HD tile, NW sun light vector)",
         "generated_at": created,
         "assets": assets,
@@ -1226,7 +1284,7 @@ def main() -> int:
     print("[2/7] Baking ore_atlas.png (512x128, 4 golden crystal stages)...")
     ore_meta = build_ore_atlas()
 
-    print("[3/7] Baking buildings_atlas.png (1024x1024, 5 Stage 1 buildings)...")
+    print("[3/7] Baking buildings_atlas.png (1024x1024, 8 dedicated structures)...")
     bld_meta = build_buildings_atlas()
 
     print("[4/7] Baking explosion_atlas.png (512x512, 16 RGBA frames)...")
@@ -1243,7 +1301,7 @@ def main() -> int:
     inf_meta = build_infantry_atlas()
 
     meta = {
-        "schema_version": "1.2.0",
+        "schema_version": "1.3.0",
         "projection": "2:1 dimetric",
         "tile_width": 128,
         "tile_height": 64,

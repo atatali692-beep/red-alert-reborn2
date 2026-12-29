@@ -9,11 +9,31 @@ var units: UnitManager
 var buildings: BuildingManager
 var world: WorldManager
 var effects: EffectManager
+var resources: ResourceManager
+var production: ProductionManager
 
 var marquee_active: bool = false
 var marquee_start_screen: Vector2 = Vector2.ZERO
 var marquee_end_screen: Vector2 = Vector2.ZERO
 var attack_move_armed: bool = false
+var queue_mode: bool = false
+var group_assign_mode: bool = false
+var placement_active: bool = false
+var placement_type_id: String = ""
+var placement_cell: Vector2i = Vector2i(10, 20)
+var placement_footprint: Vector2i = Vector2i(2, 2)
+var placement_valid: bool = false
+
+var _control_groups: Dictionary = {
+	1: [],
+	2: [],
+	3: [],
+}
+
+
+func set_economy(p_resources: ResourceManager, p_production: ProductionManager) -> void:
+	resources = p_resources
+	production = p_production
 
 
 func setup(
@@ -29,19 +49,37 @@ func setup(
 
 
 func handle_tap(world_iso_pos: Vector2, is_double_tap: bool, camera: Camera2D) -> void:
+	var player_f: String = Services.player_faction(self)
+	if placement_active and production != null:
+		update_placement_hover(world_iso_pos)
+		var bid: int = production.place_ready_building(
+			player_f, placement_cell, world, buildings, units
+		)
+		if bid > 0:
+			placement_active = false
+			placement_type_id = ""
+			var placed_b: Dictionary = buildings.get_building(bid)
+			if not placed_b.is_empty():
+				effects.spawn_command_ring(placed_b["pos"], false)
+		else:
+			effects.spawn_command_ring(
+				Vector2(float(placement_cell.x), float(placement_cell.y)), true
+			)
+		return
+
 	var selected_ids: Array[int] = units.get_selected_ids()
 	var hit_unit: Dictionary = _pick_unit(world_iso_pos)
 	var hit_building: Dictionary = _pick_building(world_iso_pos)
+
+	var q_order: bool = queue_mode or Input.is_key_pressed(KEY_SHIFT)
 
 	# Contextual Attack-Move command if armed
 	if attack_move_armed and not selected_ids.is_empty():
 		attack_move_armed = false
 		var grid_dest: Vector2 = world.iso_to_grid_accurate(world_iso_pos)
-		units.issue_group_move(selected_ids, grid_dest, world, true)
+		units.issue_group_move(selected_ids, grid_dest, world, true, q_order)
 		effects.spawn_command_ring(grid_dest, true)
 		return
-
-	var player_f: String = Services.player_faction(self)
 	# Tap friendly unit -> select (or double-tap to select all visible same type)
 	if not hit_unit.is_empty() and str(hit_unit["faction"]) == player_f:
 		units.clear_selection()
@@ -84,9 +122,15 @@ func handle_tap(world_iso_pos: Vector2, is_double_tap: bool, camera: Camera2D) -
 			clampf(dest.x, 0.5, float(world.width) - 1.5),
 			clampf(dest.y, 0.5, float(world.height) - 1.5)
 		)
-		units.issue_group_move(selected_ids, dest, world, false)
+		units.issue_group_move(selected_ids, dest, world, false, q_order)
 		effects.spawn_command_ring(dest, false)
 	else:
+		var sel_b: Dictionary = buildings.get_selected_building()
+		if not sel_b.is_empty() and not str(sel_b["produces"]).is_empty():
+			var r_dest: Vector2 = world.iso_to_grid_accurate(world_iso_pos)
+			buildings.set_rally_point(int(sel_b["id"]), r_dest, world)
+			effects.spawn_command_ring(r_dest, false)
+			return
 		units.clear_selection()
 		buildings.clear_selection()
 		selection_changed.emit(0)
@@ -123,10 +167,154 @@ func command_guard() -> void:
 		units.issue_guard_order(uid)
 
 
+func command_scatter() -> void:
+	attack_move_armed = false
+	var ids: Array[int] = units.get_selected_ids()
+	if ids.is_empty():
+		return
+	units.issue_scatter_order(ids, world)
+	var center := Vector2.ZERO
+	var count: int = 0
+	for uid in ids:
+		var u: Dictionary = units.get_unit(uid)
+		if not u.is_empty() and u["alive"]:
+			center += Vector2(u["pos"])
+			count += 1
+	if count > 0:
+		effects.spawn_command_ring(center / float(count), false)
+
+
 func arm_attack_move() -> void:
 	if units.get_selected_ids().is_empty():
 		return
 	attack_move_armed = not attack_move_armed
+
+
+func toggle_queue_mode() -> bool:
+	queue_mode = not queue_mode
+	return queue_mode
+
+
+func toggle_group_assign_mode() -> bool:
+	group_assign_mode = not group_assign_mode
+	return group_assign_mode
+
+
+func arm_building_placement(type_id: String) -> bool:
+	var reg: Node = Services.data_registry(self)
+	if reg == null or type_id.is_empty():
+		return false
+	var def: Dictionary = reg.call("get_building", type_id)
+	if def.is_empty():
+		return false
+	var fp_arr: Array = def.get("footprint", [2, 2])
+	placement_active = true
+	placement_type_id = type_id
+	placement_footprint = Vector2i(int(fp_arr[0]), int(fp_arr[1]))
+	attack_move_armed = false
+	placement_valid = buildings.can_place_structure(
+		placement_cell, placement_footprint, Services.player_faction(self), world
+	)
+	return true
+
+
+func cancel_placement() -> void:
+	placement_active = false
+	placement_type_id = ""
+	placement_valid = false
+
+
+func update_placement_hover(world_iso_pos: Vector2) -> void:
+	if not placement_active or world == null:
+		return
+	var g: Vector2 = world.iso_to_grid_accurate(world_iso_pos)
+	var ox: int = clampi(int(round(g.x)) - int(placement_footprint.x * 0.5), 0, world.width - 1)
+	var oy: int = clampi(int(round(g.y)) - int(placement_footprint.y * 0.5), 0, world.height - 1)
+	placement_cell = Vector2i(ox, oy)
+	placement_valid = buildings.can_place_structure(
+		placement_cell, placement_footprint, Services.player_faction(self), world
+	)
+
+
+func command_repair_building() -> bool:
+	var sel_b: Dictionary = buildings.get_selected_building()
+	if sel_b.is_empty():
+		return false
+	return buildings.toggle_repair(int(sel_b["id"]))
+
+
+func command_sell_building() -> int:
+	var sel_b: Dictionary = buildings.get_selected_building()
+	if sel_b.is_empty():
+		return 0
+	return buildings.sell_building(int(sel_b["id"]), resources)
+
+
+func assign_control_group(slot: int) -> int:
+	if slot < 1 or slot > 3:
+		return 0
+	var ids: Array[int] = units.get_selected_ids()
+	_control_groups[slot] = ids.duplicate()
+	group_assign_mode = false
+	return ids.size()
+
+
+func recall_control_group(slot: int, camera: Camera2D = null) -> int:
+	if slot < 1 or slot > 3:
+		return 0
+	var pruned: Array[int] = _prune_control_group(slot)
+	if pruned.is_empty():
+		return 0
+	units.clear_selection()
+	buildings.clear_selection()
+	var center := Vector2.ZERO
+	for uid in pruned:
+		units.set_unit_selected(uid, true)
+		var u: Dictionary = units.get_unit(uid)
+		center += Vector2(u["pos"])
+	selection_changed.emit(pruned.size())
+	if camera != null and camera is CameraManager:
+		(camera as CameraManager).focus_world_iso(world.grid_to_iso(center / float(pruned.size())))
+	return pruned.size()
+
+
+func get_control_group_count(slot: int) -> int:
+	if slot < 1 or slot > 3:
+		return 0
+	return _prune_control_group(slot).size()
+
+
+func handle_control_group_button(slot: int, camera: Camera2D = null) -> void:
+	if group_assign_mode:
+		assign_control_group(slot)
+	else:
+		recall_control_group(slot, camera)
+
+
+func filter_selected_by_category(category: String) -> int:
+	var kept: int = 0
+	for uid in units.get_selected_ids():
+		var u: Dictionary = units.get_unit(uid)
+		if u.is_empty() or not u["alive"]:
+			continue
+		if str(u["category"]) == category:
+			kept += 1
+		else:
+			u["selected"] = false
+	selection_changed.emit(kept)
+	return kept
+
+
+func _prune_control_group(slot: int) -> Array[int]:
+	var alive_ids: Array[int] = []
+	var stored: Array = _control_groups.get(slot, [])
+	for raw_id in stored:
+		var uid: int = int(raw_id)
+		var u: Dictionary = units.get_unit(uid)
+		if not u.is_empty() and u["alive"]:
+			alive_ids.append(uid)
+	_control_groups[slot] = alive_ids
+	return alive_ids
 
 
 func _select_visible_same_type(type_id: String, camera: Camera2D) -> void:

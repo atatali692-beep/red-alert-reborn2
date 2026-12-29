@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "project": "RED ALERT REBORN",
-  "stage": "Stage 2 \u2014 Core World & Isometric Rendering",
+  "stage": "Stage 5 \u2014 Dedicated Building Art, Base Defenses, Fog of War & Smart AI",
   "projection": "2:1 dimetric (128x64 HD tile, NW sun light vector)",
   "generated_at": "2026-12-29",
   "assets": [
@@ -62,7 +62,7 @@
       "modification_allowed": true,
       "redistribution_allowed": true,
       "attribution": "Original art created exclusively for RED ALERT REBORN.",
-      "sha256": "ee3907ecb4082113aefb731eb1ac2771835fdedf90624b02d7af9207f3f4e634",
+      "sha256": "1bb363613d4c437cda6dafb638d630a6fe4e1b419b6f7d4a05f6df342b9dc360",
       "origin_status": "original_ai_assisted",
       "source_model_ref": "assets/source/aegis_command_hub.jpg",
       "baked_texture_ref": "assets/sprites/buildings_atlas.png",
@@ -184,7 +184,7 @@
       "modification_allowed": true,
       "redistribution_allowed": true,
       "attribution": "Original art created exclusively for RED ALERT REBORN.",
-      "sha256": "4290b26799c0e93469d9831bbd6d7c0119984d505dcdedf0a48cd0d314980290",
+      "sha256": "0f70c06dfdd05d706a82bdb2065b6a0b39f34d52b8d6b18cce1a73c88758decb",
       "origin_status": "original",
       "baked_texture_ref": "assets/sprites/buildings_atlas.png",
       "created_date": "2026-12-29"

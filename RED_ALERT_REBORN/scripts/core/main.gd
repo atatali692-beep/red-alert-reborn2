@@ -12,6 +12,9 @@ var effects: EffectManager
 var combat: CombatManager
 var ai: AIManager
 var sim: SimulationManager
+var resources: ResourceManager
+var production: ProductionManager
+var fog: FogManager
 var selection: SelectionManager
 var camera: CameraManager
 var renderer: IsometricRenderer
@@ -56,6 +59,18 @@ func _ready() -> void:
 	sim.name = "SimulationManager"
 	add_child(sim)
 
+	resources = ResourceManager.new()
+	resources.name = "ResourceManager"
+	add_child(resources)
+
+	production = ProductionManager.new()
+	production.name = "ProductionManager"
+	add_child(production)
+
+	fog = FogManager.new()
+	fog.name = "FogManager"
+	add_child(fog)
+
 	selection = SelectionManager.new()
 	selection.name = "SelectionManager"
 	add_child(selection)
@@ -90,18 +105,50 @@ func _ready() -> void:
 	hud.spawn_stress_requested.connect(_spawn_benchmark_wave)
 	hud.map_cycle_requested.connect(_cycle_map)
 	hud.grid_overlay_toggled.connect(_on_toggle_grid_overlay)
+	hud.fog_toggled.connect(_on_toggle_fog)
 
 	renderer.setup(world, units, buildings, projectiles, effects, selection)
-	sim.setup(world, units, buildings, projectiles, effects, combat, ai)
+	renderer.set_resources(resources)
+	renderer.set_fog(fog)
+	sim.setup(world, units, buildings, projectiles, effects, combat, ai, resources, production, fog)
 	selection.setup(units, buildings, world, effects)
+	selection.set_economy(resources, production)
 	input_ctrl.setup(camera, selection)
 	hud.setup(sim, units, buildings, selection, input_ctrl, world, camera, renderer)
+	hud.set_economy(resources, production)
+	hud.set_fog(fog)
 
 	_start_active_map()
 
 
 func _process(delta: float) -> void:
 	sim.advance(delta)
+
+
+func _input(event: InputEvent) -> void:
+	if selection == null or not selection.placement_active:
+		return
+	if event is InputEventMouseMotion or event is InputEventScreenDrag:
+		var xform: Transform2D = get_viewport().get_canvas_transform().affine_inverse()
+		selection.update_placement_hover(xform * event.position)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var ke := event as InputEventKey
+	if not ke.pressed or ke.echo:
+		return
+	if ke.keycode == KEY_ESCAPE and selection.placement_active:
+		selection.cancel_placement()
+	elif ke.keycode == KEY_X:
+		selection.command_scatter()
+	elif ke.keycode >= KEY_1 and ke.keycode <= KEY_3:
+		var slot: int = int(ke.keycode) - int(KEY_0)
+		if ke.ctrl_pressed:
+			selection.assign_control_group(slot)
+		else:
+			selection.recall_control_group(slot, camera)
 
 
 func _cycle_map() -> void:
@@ -117,6 +164,12 @@ func _cycle_map() -> void:
 
 func _on_toggle_grid_overlay() -> void:
 	renderer.toggle_grid_overlay()
+
+
+func _on_toggle_fog() -> void:
+	fog.toggle_enabled()
+	if fog.enabled:
+		fog.update_vision(units, buildings, Services.player_faction(self), true)
 
 
 func _start_active_map() -> void:
@@ -146,10 +199,13 @@ func _start_active_map() -> void:
 
 	units.set_dependencies(reg, gm)
 	buildings.set_dependencies(reg)
+	resources.set_dependencies(gm)
+	production.set_dependencies(reg)
 	units.clear()
 	buildings.clear()
 	projectiles.clear()
 	effects.clear()
+	selection.cancel_placement()
 	if not map_data.has("features"):
 		world.build_stage1_map(
 			int(map_data.get("map_width", 32)),
@@ -157,8 +213,12 @@ func _start_active_map() -> void:
 		)
 	else:
 		world.load_map_data(map_data)
+	resources.reset(world, int(map_data.get("starting_credits", 2500)), player_f, enemy_f)
+	production.reset()
+	hud.set_economy(resources, production)
 	camera.set_bounds_from_world(world.get_world_iso_bounds())
-	ai.setup(world, units, buildings)
+	fog.setup(world.width, world.height)
+	ai.setup(world, units, buildings, resources, production)
 
 	for pb in map_data.get("player_buildings", []):
 		var pc: Array = pb["cell"]
@@ -178,6 +238,7 @@ func _start_active_map() -> void:
 		var e_cell: Vector2i = world.find_nearest_walkable(Vector2i(int(euc[0]), int(euc[1])))
 		units.spawn_unit(str(eu["type"]), e_cell, enemy_f)
 
+	fog.update_vision(units, buildings, player_f, true)
 	camera.focus_world_iso(world.grid_to_iso(world.camera_focus_cell))
 	sim.reset_benchmark()
 

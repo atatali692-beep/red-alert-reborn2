@@ -24,6 +24,9 @@ var projectiles: ProjectileManager
 var effects: EffectManager
 var combat: CombatManager
 var ai: AIManager
+var resources: ResourceManager
+var production: ProductionManager
+var fog: FogManager
 
 
 func setup(
@@ -33,7 +36,10 @@ func setup(
 	p_projectiles: ProjectileManager,
 	p_effects: EffectManager,
 	p_combat: CombatManager,
-	p_ai: AIManager
+	p_ai: AIManager,
+	p_resources: ResourceManager = null,
+	p_production: ProductionManager = null,
+	p_fog: FogManager = null
 ) -> void:
 	world = p_world
 	units = p_units
@@ -42,6 +48,9 @@ func setup(
 	effects = p_effects
 	combat = p_combat
 	ai = p_ai
+	resources = p_resources
+	production = p_production
+	fog = p_fog
 
 
 func advance(delta: float) -> void:
@@ -77,9 +86,16 @@ func run_single_tick(dt: float) -> void:
 	ai.step(dt, tick_count)
 	units.step_movement(dt, world, spatial_hash)
 	last_spatial_checks = combat.step(
-		dt, tick_count, units, buildings, projectiles, effects, spatial_hash
+		dt, tick_count, units, buildings, projectiles, effects, spatial_hash, world
 	)
-	projectiles.step(dt, units, buildings, effects)
+	projectiles.step(dt, units, buildings, effects, spatial_hash)
+	if resources != null:
+		resources.step(dt, world, units, buildings)
+		buildings.step_repairs(dt, resources)
+	if production != null and resources != null:
+		production.step(dt, world, units, buildings, resources)
+	if fog != null:
+		fog.step(dt, units, buildings, Services.player_faction(self))
 	effects.step(dt)
 	_check_victory_conditions()
 
