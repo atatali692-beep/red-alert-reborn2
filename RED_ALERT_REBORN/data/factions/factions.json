@@ -1,0 +1,22 @@
+{
+  "factions": {
+    "aegis_alliance": {
+      "id": "aegis_alliance",
+      "name": "Aegis Alliance",
+      "role": "Technology, precision weapons, advanced defenses, air superiority",
+      "primary_color": "#2563EB",
+      "secondary_color": "#93C5FD",
+      "dark_color": "#1E3A8A",
+      "strengths": ["Precision AP cannons", "Fast turret tracking", "Efficient shields/optics"]
+    },
+    "iron_pact": {
+      "id": "iron_pact",
+      "name": "Iron Pact",
+      "role": "Heavy armored warfare, durable hulls, heavy artillery, aggressive expansion",
+      "primary_color": "#DC2626",
+      "secondary_color": "#FCA5A5",
+      "dark_color": "#7F1D1D",
+      "strengths": ["Thick reactive armor", "High splash damage", "Low-cost infantry swarms"]
+    }
+  }
+}

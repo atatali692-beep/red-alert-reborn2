@@ -1,0 +1,6 @@
+{
+  "name": "Red Alert Reborn — Technical Research Dossier",
+  "description": "Phase 0 capability audit, Red Alert 2 file format & gameplay research report, Godot 4 architecture proposal, Android-first plan, and GitHub Actions CI blueprint.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

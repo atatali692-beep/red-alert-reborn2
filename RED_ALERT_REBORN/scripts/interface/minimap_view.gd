@@ -1,0 +1,91 @@
+class_name MinimapView
+extends Control
+## Interactive tactical minimap displaying terrain, river, base buildings, units,
+## and active camera bounds. Tap anywhere to jump the camera.
+
+var world: WorldManager
+var units: UnitManager
+var buildings: BuildingManager
+var camera: CameraManager
+
+
+func setup(
+	p_world: WorldManager,
+	p_units: UnitManager,
+	p_buildings: BuildingManager,
+	p_camera: CameraManager
+) -> void:
+	world = p_world
+	units = p_units
+	buildings = p_buildings
+	camera = p_camera
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if world == null or camera == null:
+		return
+	var jump_pos := Vector2.ZERO
+	var should_jump: bool = false
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		jump_pos = event.position
+		should_jump = true
+	elif event is InputEventScreenTouch and event.pressed:
+		jump_pos = event.position
+		should_jump = true
+	elif event is InputEventScreenDrag:
+		jump_pos = event.position
+		should_jump = true
+	if should_jump:
+		var rx: float = jump_pos.x / maxf(1.0, size.x) * float(world.width)
+		var ry: float = jump_pos.y / maxf(1.0, size.y) * float(world.height)
+		var gx: float = clampf(rx, 0.0, float(world.width - 1))
+		var gy: float = clampf(ry, 0.0, float(world.height - 1))
+		camera.focus_world_iso(world.grid_to_iso(Vector2(gx, gy)))
+		accept_event()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.12, 0.92))
+	if world == null:
+		return
+	var cw: float = size.x / float(world.width)
+	var ch: float = size.y / float(world.height)
+	for y in range(world.height):
+		for x in range(world.width):
+			var t: int = world.get_terrain(x, y)
+			var col := Color(0.24, 0.32, 0.21)
+			if t == WorldManager.TerrainType.WATER:
+				col = Color(0.14, 0.36, 0.56)
+			elif t == WorldManager.TerrainType.CLIFF:
+				col = Color(0.42, 0.39, 0.35)
+			elif t == WorldManager.TerrainType.ROAD or t == WorldManager.TerrainType.BRIDGE:
+				col = Color(0.48, 0.48, 0.46)
+			elif t == WorldManager.TerrainType.ORE:
+				col = Color(0.86, 0.66, 0.18)
+			draw_rect(Rect2(float(x) * cw, float(y) * ch, cw + 0.5, ch + 0.5), col)
+
+	if buildings != null:
+		for b in buildings.get_all_buildings():
+			if not b["alive"]:
+				continue
+			var p: Vector2 = b["pos"]
+			var col_b := Color(0.95, 0.26, 0.24)
+			if str(b["faction"]) == Services.player_faction(self):
+				col_b = Color(0.32, 0.6, 1.0)
+			draw_rect(Rect2(p.x * cw - 3.0, p.y * ch - 3.0, 6.5, 6.5), col_b)
+
+	if units != null:
+		for u in units.get_all_units():
+			if not u["alive"]:
+				continue
+			var pu: Vector2 = u["pos"]
+			var col_u := Color(1.0, 0.4, 0.36)
+			if str(u["faction"]) == Services.player_faction(self):
+				col_u = Color(0.55, 0.85, 1.0)
+			draw_circle(Vector2(pu.x * cw, pu.y * ch), 2.4, col_u)
+
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.42, 0.48, 0.56), false, 1.5)

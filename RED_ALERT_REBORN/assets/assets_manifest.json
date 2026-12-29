@@ -1,0 +1,193 @@
+{
+  "schema_version": "1.0.0",
+  "project": "RED ALERT REBORN",
+  "stage": "Stage 1 \u2014 2D Isometric Art Vertical Slice",
+  "projection": "2:1 dimetric (128x64 HD tile, NW sun light vector)",
+  "generated_at": "2026-12-29",
+  "assets": [
+    {
+      "id": "terrain_temperate_atlas",
+      "category": "terrain_atlas",
+      "filename": "assets/sprites/terrain_atlas.png",
+      "dimensions": [
+        512,
+        256
+      ],
+      "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "427e60451fa82a7b01a1abd63304ead5d36586a760658c8ea152807b0fd964a1",
+      "origin_status": "original_ai_assisted",
+      "source_model_ref": "assets/source/terrain_grass.jpg",
+      "baked_texture_ref": "assets/sprites/terrain_atlas.png",
+      "created_date": "2026-12-29"
+    },
+    {
+      "id": "ore_patch_golden_atlas",
+      "category": "resource_atlas",
+      "filename": "assets/sprites/ore_atlas.png",
+      "dimensions": [
+        512,
+        128
+      ],
+      "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "d29612f3a3207e1e3a018f9bb9e669ae4d05d48b2dc547a2c05219074617615c",
+      "origin_status": "original_ai_assisted",
+      "source_model_ref": "assets/source/ore_patch.jpg",
+      "baked_texture_ref": "assets/sprites/ore_atlas.png",
+      "created_date": "2026-12-29"
+    },
+    {
+      "id": "stage1_buildings_atlas",
+      "category": "building_atlas",
+      "filename": "assets/sprites/buildings_atlas.png",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "ee3907ecb4082113aefb731eb1ac2771835fdedf90624b02d7af9207f3f4e634",
+      "origin_status": "original_ai_assisted",
+      "source_model_ref": "assets/source/aegis_command_hub.jpg",
+      "baked_texture_ref": "assets/sprites/buildings_atlas.png",
+      "created_date": "2026-12-29"
+    },
+    {
+      "id": "vfx_explosion_16f_atlas",
+      "category": "vfx_atlas",
+      "filename": "assets/sprites/explosion_atlas.png",
+      "dimensions": [
+        512,
+        512
+      ],
+      "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "cff5db433270f2f7a04d8ba0ecbf4a999f391a1c8b36e5373cfc696decc02b0e",
+      "origin_status": "original_ai_assisted",
+      "source_model_ref": "assets/source/explosion_sheet.jpg",
+      "baked_texture_ref": "assets/sprites/explosion_atlas.png",
+      "created_date": "2026-12-29"
+    },
+    {
+      "id": "unit_vanguard_tank_8dir",
+      "category": "unit_vehicle_atlas",
+      "filename": "assets/sprites/vanguard_tank_atlas.png",
+      "dimensions": [
+        1024,
+        512
+      ],
+      "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "1f81de07a51eeeeff9c119c092acda08d10c77604ba722f546f0e879daee8c45",
+      "origin_status": "original_ai_assisted",
+      "source_model_ref": "assets/source/vanguard_8dir.jpg",
+      "baked_texture_ref": "assets/sprites/vanguard_tank_atlas.png",
+      "created_date": "2026-12-29"
+    },
+    {
+      "id": "unit_ironclad_tank_8dir",
+      "category": "unit_vehicle_atlas",
+      "filename": "assets/sprites/ironclad_tank_atlas.png",
+      "dimensions": [
+        1024,
+        512
+      ],
+      "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "d5ac04835a624709d653b12deddfd0aa70ffede1502012e6bcc563e58b644d7a",
+      "origin_status": "original_ai_assisted",
+      "source_model_ref": "assets/source/ironclad_8dir.jpg",
+      "baked_texture_ref": "assets/sprites/ironclad_tank_atlas.png",
+      "created_date": "2026-12-29"
+    },
+    {
+      "id": "unit_harvester_8dir",
+      "category": "unit_vehicle_atlas",
+      "filename": "assets/sprites/harvester_atlas.png",
+      "dimensions": [
+        1024,
+        512
+      ],
+      "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "5a814c2b651be2a5ba48c1ca8a5714266e14b2346969a9eb635ee8357bb6a94e",
+      "origin_status": "original_ai_assisted",
+      "source_model_ref": "assets/source/harvester_8dir.jpg",
+      "baked_texture_ref": "assets/sprites/harvester_atlas.png",
+      "created_date": "2026-12-29"
+    },
+    {
+      "id": "unit_infantry_8dir_2state",
+      "category": "unit_infantry_atlas",
+      "filename": "assets/sprites/infantry_atlas.png",
+      "dimensions": [
+        1024,
+        512
+      ],
+      "source": "RED ALERT REBORN offline dimetric baking pipeline (tools/bake_isometric_assets.py)",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "f19424b430216b881b08aee3e437262fcc8451ad915a2a137a51a45800d44c74",
+      "origin_status": "original_ai_assisted",
+      "source_model_ref": "assets/source/striker_8dir.jpg",
+      "baked_texture_ref": "assets/sprites/infantry_atlas.png",
+      "created_date": "2026-12-29"
+    },
+    {
+      "id": "atlases_frame_metadata",
+      "category": "metadata",
+      "filename": "assets/sprites/atlases_meta.json",
+      "source": "Generated by tools/bake_isometric_assets.py",
+      "creator": "Red Alert Reborn Original Asset Pipeline",
+      "license": "Original Project Work \u2014 CC-BY-4.0 / Project Owner Owned",
+      "commercial_use": true,
+      "modification_allowed": true,
+      "redistribution_allowed": true,
+      "attribution": "Original art created exclusively for RED ALERT REBORN.",
+      "sha256": "21a2054fb6ef529a1baf9d60fe3d070357bcc2c5eba89afdd74ff5c7fad5a808",
+      "origin_status": "original",
+      "baked_texture_ref": "assets/sprites/buildings_atlas.png",
+      "created_date": "2026-12-29"
+    }
+  ]
+}

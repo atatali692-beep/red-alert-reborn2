@@ -1,0 +1,35 @@
+{
+  "mission_id": "stage1_frontier_skirmish",
+  "title": "Stage 1 — Frontier Skirmish",
+  "map_width": 32,
+  "map_height": 32,
+  "player_faction": "aegis_alliance",
+  "enemy_faction": "iron_pact",
+  "starting_credits": 2500,
+  "default_sim_hz": 30,
+  "player_buildings": [
+    { "type": "aegis_command_hub", "cell": [5, 22] },
+    { "type": "aegis_power_core", "cell": [3, 26] },
+    { "type": "aegis_barracks", "cell": [9, 24] }
+  ],
+  "player_units": [
+    { "type": "aegis_vanguard", "cell": [10, 20] },
+    { "type": "aegis_vanguard", "cell": [12, 21] },
+    { "type": "aegis_striker", "cell": [8, 19] },
+    { "type": "aegis_striker", "cell": [9, 19] },
+    { "type": "aegis_striker", "cell": [11, 18] },
+    { "type": "aegis_striker", "cell": [12, 19] },
+    { "type": "aegis_harvester", "cell": [13, 24] }
+  ],
+  "enemy_buildings": [
+    { "type": "iron_outpost_hq", "cell": [23, 6] },
+    { "type": "iron_depot", "cell": [20, 10] }
+  ],
+  "enemy_units": [
+    { "type": "iron_brawler", "cell": [19, 12] },
+    { "type": "iron_brawler", "cell": [22, 11] },
+    { "type": "iron_conscript", "cell": [17, 13] },
+    { "type": "iron_conscript", "cell": [18, 14] },
+    { "type": "iron_conscript", "cell": [21, 13] }
+  ]
+}

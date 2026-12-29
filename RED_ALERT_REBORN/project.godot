@@ -1,0 +1,40 @@
+; Engine configuration file.
+; Pinned to Godot Engine 4.8 Stable (Compatibility Renderer / OpenGL ES 3.0).
+
+config_version=5
+
+[application]
+
+config/name="Red Alert Reborn"
+config/description="Modern HD 2D Isometric RTS inspired by classic real-time strategy gameplay. Stage 1 Playable Prototype."
+config/version="0.1.0-stage1"
+run/main_scene="res://scenes/main/main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[autoload]
+
+DataRegistry="*res://scripts/core/data_registry.gd"
+GameManager="*res://scripts/core/game_manager.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.08, 0.1, 0.12, 1)
+anti_aliasing/quality/msaa_2d=0
+2d/snap/snap_2d_transforms_to_pixel=false

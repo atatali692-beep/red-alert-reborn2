@@ -1,0 +1,64 @@
+{
+  "buildings": {
+    "aegis_command_hub": {
+      "id": "aegis_command_hub",
+      "name": "Aegis Command Hub",
+      "faction": "aegis_alliance",
+      "footprint": [3, 3],
+      "max_hp": 1400.0,
+      "armor": "building",
+      "power_delta": 120,
+      "sight_range": 9.0,
+      "build_radius": 7,
+      "visual_style": "hq_aegis"
+    },
+    "aegis_power_core": {
+      "id": "aegis_power_core",
+      "name": "Arc Reactor",
+      "faction": "aegis_alliance",
+      "footprint": [2, 2],
+      "max_hp": 620.0,
+      "armor": "building",
+      "power_delta": 150,
+      "sight_range": 5.0,
+      "build_radius": 4,
+      "visual_style": "power_aegis"
+    },
+    "aegis_barracks": {
+      "id": "aegis_barracks",
+      "name": "Tactical Barracks",
+      "faction": "aegis_alliance",
+      "footprint": [2, 2],
+      "max_hp": 720.0,
+      "armor": "building",
+      "power_delta": -30,
+      "sight_range": 5.5,
+      "build_radius": 4,
+      "visual_style": "barracks_aegis"
+    },
+    "iron_outpost_hq": {
+      "id": "iron_outpost_hq",
+      "name": "Iron Pact Outpost",
+      "faction": "iron_pact",
+      "footprint": [3, 3],
+      "max_hp": 1550.0,
+      "armor": "building",
+      "power_delta": 100,
+      "sight_range": 8.0,
+      "build_radius": 6,
+      "visual_style": "hq_pact"
+    },
+    "iron_depot": {
+      "id": "iron_depot",
+      "name": "Armor Depot",
+      "faction": "iron_pact",
+      "footprint": [2, 2],
+      "max_hp": 800.0,
+      "armor": "building",
+      "power_delta": -40,
+      "sight_range": 5.0,
+      "build_radius": 4,
+      "visual_style": "barracks_pact"
+    }
+  }
+}

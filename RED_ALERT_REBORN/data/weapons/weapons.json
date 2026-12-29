@@ -1,0 +1,90 @@
+{
+  "warheads": {
+    "ap_precision": {
+      "id": "ap_precision",
+      "splash_radius": 0.45,
+      "verses": {
+        "infantry": 0.45,
+        "light_armor": 1.0,
+        "heavy_armor": 1.15,
+        "building": 0.85
+      }
+    },
+    "kinetic_rifle": {
+      "id": "kinetic_rifle",
+      "splash_radius": 0.0,
+      "verses": {
+        "infantry": 1.15,
+        "light_armor": 0.35,
+        "heavy_armor": 0.15,
+        "building": 0.2
+      }
+    },
+    "heavy_he": {
+      "id": "heavy_he",
+      "splash_radius": 0.85,
+      "verses": {
+        "infantry": 0.9,
+        "light_armor": 1.05,
+        "heavy_armor": 0.95,
+        "building": 1.15
+      }
+    },
+    "auto_cannon": {
+      "id": "auto_cannon",
+      "splash_radius": 0.0,
+      "verses": {
+        "infantry": 1.0,
+        "light_armor": 0.45,
+        "heavy_armor": 0.2,
+        "building": 0.25
+      }
+    }
+  },
+  "weapons": {
+    "aegis_rail_cannon": {
+      "id": "aegis_rail_cannon",
+      "damage": 48.0,
+      "range": 6.6,
+      "cooldown": 1.65,
+      "projectile_speed": 15.5,
+      "projectile_type": "rail_bolt",
+      "warhead_id": "ap_precision",
+      "burst": 1,
+      "muzzle_color": "#60A5FA"
+    },
+    "aegis_pulse_rifle": {
+      "id": "aegis_pulse_rifle",
+      "damage": 14.0,
+      "range": 4.4,
+      "cooldown": 0.62,
+      "projectile_speed": 20.0,
+      "projectile_type": "tracer",
+      "warhead_id": "kinetic_rifle",
+      "burst": 1,
+      "muzzle_color": "#93C5FD"
+    },
+    "pact_heavy_shell": {
+      "id": "pact_heavy_shell",
+      "damage": 56.0,
+      "range": 5.8,
+      "cooldown": 2.05,
+      "projectile_speed": 11.5,
+      "projectile_type": "shell",
+      "warhead_id": "heavy_he",
+      "burst": 1,
+      "muzzle_color": "#F97316"
+    },
+    "pact_assault_rifle": {
+      "id": "pact_assault_rifle",
+      "damage": 12.0,
+      "range": 4.0,
+      "cooldown": 0.56,
+      "projectile_speed": 18.0,
+      "projectile_type": "tracer",
+      "warhead_id": "auto_cannon",
+      "burst": 1,
+      "muzzle_color": "#FBBF24"
+    }
+  }
+}
